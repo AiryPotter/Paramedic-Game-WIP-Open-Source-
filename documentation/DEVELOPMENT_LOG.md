@@ -124,3 +124,14 @@
 - Documented in `documentation/ARCHITECTURE.md`, section 9 "Look and lighting".
 - Verified on a computer in Godot 4.7.2: 58/58 QA checks pass; the training scene renders without errors.
 - Runtime validation is pending on iPad: overall look, frame rate (MSAA, shadows and glow are the main costs), and that the lot markings line up with the vehicles.
+
+## Milestone 16 — Ambulance driving and the road to the hospital (Claude Code, 2026-11-28)
+
+- Developer decisions: joystick-only driving; real wheels and suspension; a bigger world with a road to a hospital bay in early form, drawing only what is in view; street details as a later milestone (16b); include ChatGPT's loading fix.
+- Merged ChatGPT's loading fix (branch `AiryPotter-patch-3`): LOAD as soon as the stretcher touches the zone behind the ramp and points at the rear; PUSH also loads. Applied to the current files, keeping their comments.
+- The ambulance is now a `VehicleBody3D` with four wheels (front steer, rear drive), suspension, a chase camera, and a parking brake. Its visible body and collisions sit 0.3 m up; the ramp slopes to the ground and is stowed while driving.
+- DRIVE AMBULANCE / STOP TO EXIT / EXIT AMBULANCE on INTERACT. The movement joystick drives: up, back to brake then reverse, sideways to steer. Status panel shows speed and the way to go.
+- New `scripts/world/drive_world.gd`: grass and road in 40 m tiles, corner cones, HOSPITAL sign, hospital with canopy and yellow bay. Stopping there with the loaded stretcher completes the new last objective, "Drive the ambulance to the hospital bay".
+- BUG-2026-11-28-001 (ACCELERATE gave no motion on iPad): the iPad's driving code was never uploaded, so it could not be inspected. Two causes found and fixed in the repo's version: loaded cargo stayed behind (frozen bodies write their own world position back; now taken out of physics once loaded), and getting out jolted the ambulance (collisions came back before the move reached the physics engine). Input runs through the proven joystick path. Details in `bug_reports/`.
+- QA runner: 13 new driving checks, from a synthetic finger on the joystick to the wheels, steering, brake, reverse, cargo, exit and hospital arrival. Verified on a computer in Godot 4.7.2: 71/71 pass. An autopilot through the same input drove lot to hospital bay in 29 s with under 0.03 rad of body roll.
+- Runtime validation is pending on iPad: driving feel and speed, joystick sensitivity while driving, chase camera comfort, frame rate on the road, and the full mission from the main menu.

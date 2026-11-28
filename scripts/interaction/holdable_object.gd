@@ -7,6 +7,8 @@ class_name HoldableObject
 ##   LOOSE  - a normal rigid body, falling and bouncing.
 ##   HELD   - frozen in the player's hands, with collisions off (pick_up / release).
 ##   STUCK  - frozen on the stretcher pad, following the stretcher (stick_to_surface).
+##            Once the stretcher is loaded into the ambulance, stuck items become cargo:
+##            children of the stretcher with collisions off (ride_as_cargo).
 ## Frozen items are kinematic: they move only because this script moves them.
 ## See documentation/ARCHITECTURE.md.
 
@@ -23,6 +25,7 @@ var _saved_collision_layer: int           ## restored on release
 var _saved_collision_mask: int
 var _stuck_collision_mask: int            ## restored on unstick
 var _stuck_local_transform: Transform3D   ## pose relative to the stretcher while stuck
+var _riding_as_cargo: bool = false        ## in the ambulance: moved by its parent, not by code
 
 
 # ======================================================================================
@@ -103,6 +106,18 @@ func unstick_from_surface() -> void:
 		sleeping = false
 
 
+## Called when the stretcher is loaded into the ambulance. The item becomes a child of
+## the stretcher so it moves exactly with the vehicle, and stops colliding so it can never
+## push the ambulance from inside.
+func ride_as_cargo(carrier: Node3D) -> void:
+	if not is_stuck or _riding_as_cargo:
+		return
+	_riding_as_cargo = true
+	set_deferred("collision_layer", 0)
+	set_deferred("collision_mask", 0)
+	reparent(carrier, true)
+
+
 ## Used by LOWER/RAISE to move stuck items with the deck.
 func get_stuck_local_position_y() -> float:
 	return _stuck_local_transform.origin.y
@@ -115,7 +130,7 @@ func set_stuck_local_position_y(value: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if is_stuck:
+	if is_stuck and not _riding_as_cargo:
 		_follow_stuck_surface(delta)
 
 

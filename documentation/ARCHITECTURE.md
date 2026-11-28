@@ -3,7 +3,7 @@
 A guide to the Paramedic Simulator prototype for someone who can program but has not seen this project. Read this first, then the script you want to change. Every gameplay script also starts with a short summary of its own.
 
 **Engine:** Godot 4.7, Mobile renderer, GDScript only (Xogot on iPad cannot run C# or compiled add-ons).
-**State described:** after the 2026-11-27 combine of `merged-edition` (menus, ambulance, vehicles, bystanders) with the approved fixes and readability cleanup, plus the 2026-11-28 lighting and materials pass.
+**State described:** after the 2026-11-27 combine of `merged-edition` (menus, ambulance, vehicles, bystanders) with the approved fixes and readability cleanup, plus the 2026-11-28 lighting and materials pass, and ambulance driving with the road to the hospital (2026-11-28).
 
 ---
 
@@ -81,8 +81,14 @@ flowchart LR
 Main (Node3D)
 ├── WorldEnvironment, DirectionalLight3D
 ├── TrainingFloor (StaticBody3D, 24 x 24 m, top at y = 0)
+├── DriveWorld (Node3D, DriveWorld)                     grass, road, cones, sign, hospital; built in code
 ├── PickupTruck, TrainingCar (TrainingVehicleProp)      obstacles
-├── Ambulance (AmbulanceController, group "ambulance")  at (0, 0, -7), rear ramp facing the player
+├── Ambulance (VehicleBody3D, AmbulanceController,      at (0, 0, -7), cab facing north (-Z),
+│   group "ambulance")                                  rear ramp facing the player
+│   ├── collision shapes (direct children), Body (the visible boxes, 0.3 m up)
+│   ├── WheelLeftFront ... WheelRightRear (VehicleWheel3D, each with its Tire mesh)
+│   ├── LoadZone (Area3D behind the ramp), CargoPose (Marker3D)
+│   └── ChaseCamera (Camera3D, top_level: follows smoothly, used while driving)
 ├── Bystander x4 (TrainingBystander)                    around the edge
 ├── Player (CharacterBody3D, PlayerController)          starts at (0, 0, 5)
 │   ├── BodyCollision (capsule, radius 0.35, height 1.8)
@@ -231,10 +237,31 @@ flowchart LR
 
 ## 8. The ambulance
 
-- Generic and unbranded, built from boxes in `scenes/ambulance/ambulance.tscn`, with collision walls, a roof and an open rear with a ramp.
-- `get_loading_hint()` explains what is missing once the stretcher is within 2 m of the staging spot behind the ramp: secure the mannequin first, raise the deck, stop, or line up.
-- Lined up for LOAD means: stretcher center within 0.42 m sideways and 0.7 m along of the staging spot (3.4 m behind the ambulance's center), and within 0.35 rad (about 20 degrees) of straight, either way round.
-- While the stretcher is held and lined up, INTERACT reads **LOAD STRETCHER**.
+Generic and unbranded, built from boxes in `scenes/ambulance/ambulance.tscn`. It is a `VehicleBody3D` (`scripts/ambulance/ambulance_controller.gd`): Godot's own vehicle physics with real wheels and suspension.
+
+**Loading** (ChatGPT's 2026-11-28 loading fix, merged by Claude Code):
+- `get_loading_hint()` speaks up as soon as any part of the stretcher's body touches `LoadZone`, the box behind the ramp. It explains what is missing: stop the ambulance, secure the mannequin, raise the deck, stop the stretcher, or turn it toward the rear.
+- Ready to LOAD: in the zone, pointing at the rear within 0.35 rad (about 20 degrees) either way round, raised, stopped, mannequin secured, ambulance parked.
+- When ready, both INTERACT and PUSH read **LOAD STRETCHER**.
+- The stretcher animates to `CargoPose`, then **leaves the physics world** (`process_mode = DISABLED`) together with the mannequin and any bags stuck to its pad. It is then plain scenery inside the ambulance and moves exactly with it. (A frozen physics body keeps writing its own world position back every step, so it stayed behind when the ambulance drove off: BUG-2026-11-28-001.)
+
+**Driving:**
+- Get in: aim at the ambulance within 4 m and tap **DRIVE AMBULANCE**. The player sits in the cab (hidden, collisions off) and `ChaseCamera` takes over.
+- The **same joystick** that walks drives: up accelerates; pulled back brakes, and held back once stopped (0.35 s) reverses; sideways steers. Steering narrows from 0.55 rad when slow to 0.14 rad at top speed, so the tall body stays stable.
+- `PlayerController._physics_process` passes the joystick to `AmbulanceController.set_drive_input()` every physics tick; the ambulance turns it into `engine_force`, `brake` and `steering`. No on-screen pedals, so nothing depends on buttons that only react to the first finger or only on release.
+- The LOOK pad orbits the chase camera. The status panel shows the speed, REVERSE, and where to go.
+- Get out: **STOP TO EXIT** becomes **EXIT AMBULANCE** below 0.8 m/s. The player appears beside the driver's door, and the parking brake holds the ambulance.
+- **Forward is -Z for this ambulance** (the cab is at -Z), but Godot's vehicle engine force pushes along +Z, so forward driving uses a negative `engine_force`.
+- The visible body and collision shapes sit 0.3 m up so only the wheels touch the ground; the ramp tilts down to the ground and is hidden while driving.
+
+## 8b. The drive world and the hospital
+
+`scripts/world/drive_world.gd` builds everything outside the lot when the scene starts (also in the editor): grass, a road north from the lot that turns east at a coned corner, a HOSPITAL sign, and a hospital with a canopy over a yellow ambulance bay. The layout numbers are at the top of the script.
+
+- **Mission end:** stopping with the loaded stretcher while the ambulance's middle is inside the bay records `ambulance_arrived_at_hospital`, the scenario's last objective.
+- **Only what you look at is drawn:** Godot skips anything outside the camera's view, but per object. So grass and road are 40 m tiles, small props stop drawing beyond 90 to 140 m, and cameras see 320 m (fog hides the edge). Measured on a computer: about 300 draw calls looking up the road from the lot, about 150 looking the other way, and 55 to 90 out on the road. Most of the cost is the many small boxes in the lot's vehicles and people, not the new world.
+- Cones are light rigid bodies, so the ambulance knocks them over instead of stopping dead. Invisible walls stop anyone leaving the 200 x 200 m grass.
+- Early form. Street details (bins, street lights, traffic poles) are Milestone 16b in `GAME_DESIGN.md`.
 
 ---
 
@@ -280,10 +307,12 @@ The aim ray checks layers 1 and 2 and includes areas. The pad sensor has no laye
 3. **`_physics_process` runs before bodies move.** Anything that follows a moving body must predict, as stuck items do.
 4. **Frozen bodies move only when code moves them.** Held and stuck items, the secured mannequin, and the lowered or loaded stretcher are frozen.
 5. **Reparent outside the physics step.** The mannequin's TRANSFER and the stretcher's LOAD use `call_deferred` before `reparent()`.
+   - And a frozen body that is a child of a moving body does **not** follow it: it writes its own world position back every step. Take it out of physics (`process_mode = DISABLED`) as the loaded stretcher does.
 6. **GDScript in Godot 4.7 is stricter than older examples online.** `:=` fails when the right side has no known type (for example `.get()` or `==` on an untyped value): write the type, `var x: bool = ...`. Lists of text join as `", ".join(list)`, not `list.join(", ")`. Both of these stopped scripts loading in November 2026.
 7. **GDScript only.** No C#, no GDExtension. Borrowed add-ons must be pure GDScript with a permissive license (see `claude_suggestions/2026-11-25-open-source-borrowing.md`).
 8. **`claude_suggestions/2026-11-27-suggested-code/` has a `.gdignore`** so Godot does not load the suggestion scripts. Keep it.
-9. **A new `class_name` is only known after Godot rescans the project.** Until then other scripts using it fail with "Identifier not declared". Opening the project in the editor (or Xogot) does the rescan; headless runs on a computer need `--import` first.
+9. **A moved body's new position reaches the physics engine only at the start of the next physics tick**, but collision layer changes apply at once. Getting out of the ambulance therefore switches the player's collisions back on one tick later; otherwise, for one step, the player's body is still in the cab and shoves the ambulance sideways.
+10. **A new `class_name` is only known after Godot rescans the project.** Until then other scripts using it fail with "Identifier not declared". Opening the project in the editor (or Xogot) does the rescan; headless runs on a computer need `--import` first.
 
 ---
 
@@ -302,12 +331,18 @@ The aim ray checks layers 1 and 2 and includes areas. The pad sensor has no laye
 | Joystick dead zone | 12% | `PlayerController.MOVEMENT_DEADZONE` |
 | Camera transition | 0.65 s | `CAMERA_TRANSITION_TIME` |
 | Default pad positions | MOVE (9%, 67%), LOOK (91%, 67%) of the screen | `GameState.DEFAULT_*_JOYSTICK_POSITION` |
+| Ambulance mass | 3200 kg | `ambulance.tscn` |
+| Ambulance top speed | 16.7 m/s (60 km/h); reverse 4 m/s | `AmbulanceController.top_speed`, `reverse_top_speed` |
+| Ambulance pull-away | about 6 s to 60 km/h; full brake from 60 km/h in about 2.5 s | `engine_force_max`, `brake_max` |
+| Ambulance steering | 0.55 rad slow, 0.14 rad at top speed | `steer_angle_low_speed`, `steer_angle_high_speed` |
+| Get out of the ambulance | below 0.8 m/s | `AmbulanceController.EXIT_SPEED` |
+| Reach: get into the ambulance | 4.0 m | `PickupInteractor.ambulance_interaction_distance` |
 
 ---
 
 ## 13. Testing
 
-**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 58 checks (including the whole mission: assess, transfer, raise, load), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
+**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 71 checks (including the whole mission: assess, transfer, raise, load, then drive: joystick to wheels, steering, braking, reverse, cargo riding along, getting out, arriving at the hospital), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
 
 **On a computer, without a window** (used for the November 2026 merges):
 

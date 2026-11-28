@@ -27,7 +27,8 @@ A paramedic video game designed to prepare students for the logistical challenge
   - a PUSH action that lets it coast,
   - LOWER and RAISE for loading (the stretcher stays put while lowered).
 - A neutral training mannequin that can be assessed, then transferred onto a lowered, lined-up stretcher (placeholder only; it cannot be picked up).
-- A generic parked ambulance with an alignment-checked LOAD, plus a parked car, a pickup truck and four bystanders as obstacles.
+- A generic ambulance with a forgiving LOAD, then **driving**: real wheels and suspension, steered with the same joystick, a chase camera, and a road from the training lot to a hospital bay where the mission ends.
+- A parked car, a pickup truck and four bystanders as obstacles.
 - A sunlit training lot: sky, soft shadows, painted parking bays and a loading box behind the ambulance, with glossy paint, glass, metal, rubber and fabric surfaces.
 - An on-device test runner (`tests/qa_runner.tscn`).
 
@@ -37,12 +38,12 @@ Most of this still needs testing on iPad. See the [development log](https://gith
 
 | Control | What it does |
 |---|---|
-| Left joystick | Walk, or drive the stretcher while holding it |
-| Right LOOK pad | Look around. While holding the stretcher, it orbits the camera. |
-| INTERACT | Pick up or drop items, grab or release the stretcher, assess or transfer the patient, load the stretcher into the ambulance. The label changes with what you aim at. |
+| Left joystick | Walk, or drive the stretcher while holding it. In the ambulance: up to drive, back to brake (keep it back once stopped to reverse), sideways to steer. |
+| Right LOOK pad | Look around. While holding the stretcher or driving, it orbits the camera. |
+| INTERACT | Pick up or drop items, grab or release the stretcher, assess or transfer the patient, load the stretcher into the ambulance, get in (DRIVE AMBULANCE) and out (EXIT AMBULANCE, once stopped). The label changes with what you aim at. |
 | TOSS | Toss the item you are holding |
 | FRONT / REAR | Lock or free the front or rear casters (while holding the stretcher) |
-| PUSH | Let go of the stretcher and push it so it coasts |
+| PUSH | Let go of the stretcher and push it so it coasts. At the ambulance's rear, when ready, it reads LOAD STRETCHER. |
 | LOWER / RAISE | Lower the stretcher for loading, or raise it for moving (only when stopped) |
 | PAUSE | Pause menu: resume, restart, settings, main menu |
 
@@ -82,11 +83,13 @@ scripts/
   equipment/               KOLE impact damage
   stretcher/               Stretcher steering, locks, pad, height, push
   patient/                 Mannequin assessment and transfer
-  ambulance/               Ambulance loading checks
+  ambulance/               Ambulance loading and driving
+  world/                   Road, grass and hospital outside the lot
   props/                   Vehicles and bystanders, built from simple shapes
   visual/                  Shared surface materials (paint, glass, metal, fabric...)
   ui/                      Menus and the control layout editor
-shaders/                   Training-lot ground (asphalt and painted markings)
+shaders/                   Training-lot ground, road and grass
+bug_reports/               Bug reports and how each was resolved
 ui/mobile_controls.gd      Touch joystick, LOOK pad and buttons
 tests/                     QA runner (on iPad) and headless launcher (on a computer)
 assets/                    Models, materials, textures (empty so far)
@@ -125,7 +128,8 @@ Key documents:
 | 13 | Dialogue and history taking |
 | 14 | Patient assessment and condition, from approved protocols |
 | 15 | Backup by radio: Advanced and Critical Care Paramedics, police, and online medical control |
-| 16 | Ambulance loading and hospital handover (MIST report); loading started |
+| 16 | Ambulance loading, driving and hospital handover (MIST report); loading and an early drive to the hospital done |
+| 16b | Street details for the drive: street lights, traffic poles, bins, sidewalks |
 | 17 | Full scenario, scoring and debrief |
 | 18 | Polish and a demo build that runs on the maintainer's iPad |
 

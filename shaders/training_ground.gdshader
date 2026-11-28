@@ -5,7 +5,7 @@ shader_type spatial;
 //   - Asphalt with fine grain and faint stains, made from noise (no texture files).
 //   - White parking-bay lines for the pickup truck, ambulance and car, and a border line.
 //   - A yellow hatched loading box behind the ambulance's rear ramp.
-//   - A concrete kerb band around the edge of the lot.
+//   - A concrete kerb band around the edge of the lot, open where the road leaves (north).
 //
 // Everything is placed in world metres, so if vehicles move in main.tscn, move the
 // matching numbers below too. Lines are anti-aliased with fwidth() so they stay crisp
@@ -70,6 +70,9 @@ void fragment() {
 	// --- White lines: lot border and parking bays -----------------------------------
 	float border_distance = lot_half_size - 0.6;
 	float lines = stripe(max(abs(p.x), abs(p.y)) - border_distance, 0.05);
+	// Gap in the border and kerb where the road leaves the lot (north edge, |x| < 4 m).
+	float road_exit = between(p.x, -4.0, 4.0) * (1.0 - between(p.y, -lot_half_size + 1.2, lot_half_size));
+	lines *= 1.0 - road_exit;
 	// Bay dividers either side of the truck (x = -3), ambulance (x = 0) and car (x = 3).
 	float in_bay_rows = between(p.y, -11.3, -0.6);
 	lines = max(lines, in_bay_rows * stripe(abs(p.x) - 1.8, 0.05));
@@ -93,7 +96,7 @@ void fragment() {
 	roughness = mix(roughness, 0.6, max(lines, loading));
 
 	// --- Concrete kerb band around the edge ------------------------------------------
-	float kerb = 1.0 - inside(p, vec2(-lot_half_size + 0.35), vec2(lot_half_size - 0.35));
+	float kerb = (1.0 - inside(p, vec2(-lot_half_size + 0.35), vec2(lot_half_size - 0.35))) * (1.0 - road_exit);
 	color = mix(color, kerb_color * (0.9 + 0.15 * grain), kerb);
 	roughness = mix(roughness, 0.8, kerb);
 

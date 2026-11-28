@@ -336,6 +336,11 @@ func _finish_ambulance_load(ambulance: Node3D, cargo_pose: Node3D) -> void:
 		is_being_loaded = false
 		return
 	reparent(ambulance, true)
+	# Bags stuck on the pad become fixed cargo too, so they ride along without lag.
+	for node in get_tree().get_nodes_in_group("pickupable"):
+		var item := node as HoldableObject
+		if item != null and item.is_stuck and item.stuck_to == self:
+			item.ride_as_cargo(self)
 	var load_tween := create_tween()
 	load_tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	load_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -347,6 +352,11 @@ func _finish_ambulance_load(ambulance: Node3D, cargo_pose: Node3D) -> void:
 func _on_ambulance_load_finished(ambulance: Node3D) -> void:
 	is_being_loaded = false
 	is_loaded_in_ambulance = true
+	# Cargo leaves the physics world: a frozen body would keep writing its own world
+	# position back each step and stay behind when the ambulance drives off
+	# (BUG-2026-11-28-001). Disabled, it and everything on it (mannequin, stuck bags) is
+	# plain scenery inside the ambulance and moves exactly with it.
+	process_mode = Node.PROCESS_MODE_DISABLED
 	GameState.record_event("stretcher_loaded_into_ambulance")
 	if ambulance.has_method("notify_stretcher_loaded"):
 		ambulance.call("notify_stretcher_loaded", self)
@@ -437,6 +447,8 @@ func _flat_facing(player: CharacterBody3D) -> Vector3:
 # ======================================================================================
 
 func _physics_process(delta: float) -> void:
+	if is_being_loaded or is_loaded_in_ambulance:
+		return  # cargo now: the ambulance carries it
 	_bump_cooldown_remaining = maxf(_bump_cooldown_remaining - delta, 0.0)
 	_sync_wheel_colliders()
 	_stick_holdables_to_pad()

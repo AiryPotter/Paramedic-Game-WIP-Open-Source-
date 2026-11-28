@@ -3,6 +3,7 @@ extends Control
 ## All touch input and on-screen buttons. Gameplay scripts never read touches directly.
 ##
 ##   - Left half: movement joystick        -> PlayerController.set_movement_input()
+##     (while driving, the player passes it on to the ambulance: up drives, back brakes)
 ##   - Right half: LOOK pad (drag to look)  -> PlayerController.apply_look()
 ##   - Buttons                              -> PickupInteractor.request_*() and toggles
 ##   - PAUSE opens the pause menu (scenes/ui/pause_menu.tscn).
@@ -44,6 +45,7 @@ var look_touch_id: int = -1              ## finger on the LOOK pad, or -1
 var joystick_offset: Vector2 = Vector2.ZERO
 var look_offset: Vector2 = Vector2.ZERO
 var _last_stretcher_grabbed: bool = false
+var _last_driving: bool = false
 
 
 func _ready() -> void:
@@ -79,6 +81,10 @@ func _process(_delta: float) -> void:
 	if stretcher_grabbed != _last_stretcher_grabbed:
 		_last_stretcher_grabbed = stretcher_grabbed
 		_reset_touch_state()  # a held stick must not carry over between modes
+	var driving := interactor.is_driving()
+	if driving != _last_driving:
+		_last_driving = driving
+		_reset_touch_state()
 	front_lock_button.visible = stretcher_grabbed
 	rear_lock_button.visible = stretcher_grabbed
 	front_lock_button.text = interactor.get_front_lock_label()

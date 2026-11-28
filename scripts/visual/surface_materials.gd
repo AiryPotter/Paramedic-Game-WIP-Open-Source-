@@ -50,6 +50,14 @@ static func rubber(color: Color = Color(0.06, 0.065, 0.07)) -> StandardMaterial3
 	return _cache[key]
 
 
+## Concrete and painted render: kerbs, forecourts, buildings.
+static func concrete(color: Color) -> StandardMaterial3D:
+	var key := "concrete_%s" % color.to_html()
+	if not _cache.has(key):
+		_cache[key] = _base(color, 0.85, 0.0)
+	return _cache[key]
+
+
 ## Hard plastic: equipment cases, shoes.
 static func plastic(color: Color) -> StandardMaterial3D:
 	var key := "plastic_%s" % color.to_html()

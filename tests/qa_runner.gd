@@ -156,6 +156,7 @@ func _run_suite() -> void:
 	await _test_bumps_with_caster_locks()
 	await _test_push_button()
 	await _test_ambulance_loading()
+	await _test_ambulance_driving()
 
 	_results.append("MANUAL: Real multitouch, app-switch recovery, visual feel, and Xogot-level black-screen behavior still need an iPad check.")
 	await _finish_suite()
@@ -774,10 +775,142 @@ func _test_ambulance_loading() -> void:
 	)
 	var status_label := _mobile_controls.get_node_or_null("StatusPanel/StatusText") as Label
 	_record(
-		"Mission completes after ambulance loading",
-		status_label != null and status_label.text.contains("Mission complete"),
+		"Loaded stretcher prompts to drive the ambulance",
+		status_label != null and status_label.text.contains("DRIVE AMBULANCE"),
 		""
 	)
+
+
+## Bug BUG-2026-11-28-001 (ACCELERATE gave no motion on iPad): the full path from a finger
+## on the joystick, through the player, to the ambulance's wheels, the chase camera and
+## the cargo. Uses synthetic touches on the real UI handler.
+func _test_ambulance_driving() -> void:
+	var ambulance := _ambulance as VehicleBody3D
+	# Stand outside the driver's door, facing the cab, and aim at it.
+	var door_spot := ambulance.to_global(Vector3(-3.0, 0.0, -3.4))
+	door_spot.y = 0.05
+	_player.global_position = door_spot
+	_player.velocity = Vector3.ZERO
+	_player.rotation = Vector3(0.0, ambulance.global_rotation.y - PI * 0.5, 0.0)
+	_camera.rotation = Vector3.ZERO
+	await _wait_physics_frames(3)
+	await get_tree().process_frame
+	var drive_label := str(_interactor.call("get_action_label"))
+	_record("Aiming at the ambulance offers DRIVE", drive_label == "DRIVE AMBULANCE", drive_label)
+
+	var interaction_button := _mobile_controls.get_node_or_null("InteractionButton") as Button
+	interaction_button.emit_signal("pressed")
+	await _wait_physics_frames(2)
+	await get_tree().process_frame
+	var chase_camera := ambulance.get_node("ChaseCamera") as Camera3D
+	_record(
+		"DRIVE puts the player in the driver's seat",
+		bool(_player.call("is_driving")) and chase_camera.current and _player.collision_layer == 0,
+		"Chase camera active; the player no longer collides."
+	)
+
+	var cargo_offset := ambulance.global_transform.affine_inverse() * _stretcher.global_position
+	var start_position := ambulance.global_position
+	var start_yaw := ambulance.global_rotation.y
+	var heading := -ambulance.global_basis.z
+
+	# A finger on the joystick, pushed fully up: accelerate.
+	var joystick_center: Vector2 = _mobile_controls.call("_joystick_center")
+	var finger := InputEventScreenTouch.new()
+	finger.index = TOUCH_ID_FOR_TEST
+	finger.pressed = true
+	finger.position = joystick_center
+	_mobile_controls.call("_handle_touch", finger)
+	_drag_joystick(joystick_center + Vector2(0.0, -80.0))
+	await _wait_physics_frames(120)
+	var travelled := (ambulance.global_position - start_position).dot(heading)
+	var speed_kmh := float(ambulance.call("get_speed_kmh"))
+	_record(
+		"Joystick up drives the ambulance forward",
+		travelled > 3.0 and speed_kmh > 10.0,
+		"%.1f m in 2 s, %.0f km/h." % [travelled, speed_kmh]
+	)
+	var status_label := _mobile_controls.get_node_or_null("StatusPanel/StatusText") as Label
+	await get_tree().process_frame
+	_record(
+		"Driving status shows the real speed",
+		status_label != null and status_label.text.contains("DRIVING · %d km/h" % roundi(absf(float(ambulance.call("get_speed_kmh"))))),
+		status_label.text.get_slice("\n", 1) if status_label != null else ""
+	)
+	var cargo_drift := (ambulance.global_transform.affine_inverse() * _stretcher.global_position).distance_to(cargo_offset)
+	_record(
+		"Loaded stretcher and mannequin ride with the ambulance",
+		cargo_drift < 0.02 and _stretcher.get_parent() == ambulance and _patient.get_parent() == _stretcher.get_node("DeckAssembly"),
+		"Cargo moved %.3f m relative to the ambulance." % cargo_drift
+	)
+	var chase_distance := chase_camera.global_position.distance_to(ambulance.global_position)
+	_record("Chase camera follows the ambulance", chase_distance < 16.0, "%.1f m away." % chase_distance)
+
+	# Joystick up and right: steer right while moving.
+	_drag_joystick(joystick_center + Vector2(60.0, -50.0))
+	await _wait_physics_frames(60)
+	var yaw_change := wrapf(ambulance.global_rotation.y - start_yaw, -PI, PI)
+	_record("Joystick right steers right", yaw_change < -0.05, "Yaw change %.2f rad." % yaw_change)
+
+	# Joystick back: brake to a stop, then reverse after a short hold.
+	_drag_joystick(joystick_center + Vector2(0.0, 80.0))
+	var stopped := await _wait_for_method_bool(ambulance, "is_stopped", true, 360)
+	_record("Joystick back brakes to a stop", stopped, "")
+	await _wait_physics_frames(90)
+	var reverse_speed := float(ambulance.call("forward_speed"))
+	_record("Holding back after stopping reverses", reverse_speed < -0.5, "%.1f m/s." % reverse_speed)
+
+	# Let go: the ambulance stops, then EXIT is offered.
+	_mobile_controls.call("_release_touch", TOUCH_ID_FOR_TEST)
+	await get_tree().process_frame
+	var released_input: Vector2 = _player.get("movement_input")
+	var at_rest := await _wait_for_method_bool(ambulance, "can_stop_driving", true, 360)
+	await get_tree().process_frame
+	var exit_label := str(_interactor.call("get_action_label"))
+	_record(
+		"Releasing the joystick stops driving input; EXIT offered once stopped",
+		released_input == Vector2.ZERO and at_rest and exit_label == "EXIT AMBULANCE",
+		exit_label
+	)
+	interaction_button.emit_signal("pressed")
+	var yaw_before_exit := ambulance.global_rotation.y
+	await _wait_physics_frames(3)
+	var exit_transform: Transform3D = ambulance.call("get_driver_exit_transform")
+	_record(
+		"EXIT puts the player beside the driver's door",
+		not bool(_player.call("is_driving")) and _camera.current and _player.collision_layer != 0
+		and _player.global_position.distance_to(exit_transform.origin) < 0.5,
+		""
+	)
+	var exit_jolt := absf(wrapf(ambulance.global_rotation.y - yaw_before_exit, -PI, PI))
+	_record(
+		"Getting out does not jolt the ambulance",
+		exit_jolt < 0.01,
+		"Turned %.3f rad while the player got out." % exit_jolt
+	)
+
+	# Back in and drive into the hospital bay: the mission completes.
+	var drive_world := _main.get_node("DriveWorld")
+	var bay_center: Vector3 = drive_world.call("get_hospital_bay_center")
+	var east := Basis(Vector3.UP, -PI * 0.5)  # cab (-Z) pointing east (+X)
+	ambulance.global_transform = Transform3D(east, bay_center - east * Vector3(0.0, 0.0, -1.15))
+	ambulance.linear_velocity = Vector3.ZERO
+	ambulance.angular_velocity = Vector3.ZERO
+	await _wait_physics_frames(30)
+	var arrived := bool(ambulance.get("arrived_at_hospital"))
+	await get_tree().process_frame
+	_record(
+		"Stopping in the hospital bay completes the mission",
+		arrived and status_label != null and status_label.text.contains("Mission complete"),
+		""
+	)
+
+
+func _drag_joystick(touch_position: Vector2) -> void:
+	var drag := InputEventScreenDrag.new()
+	drag.index = TOUCH_ID_FOR_TEST
+	drag.position = touch_position
+	_mobile_controls.call("_handle_drag", drag)
 
 
 func _test_bumps_with_caster_locks() -> void:

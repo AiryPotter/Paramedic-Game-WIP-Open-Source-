@@ -8,6 +8,9 @@ class_name PlayerController
 ##   - Walking: first-person camera at head height.
 ##   - Operating the stretcher: the camera eases out to an orbit view behind the player,
 ##     the player stands at the stretcher's handle, and the joystick drives the stretcher.
+##   - Driving the ambulance: the player sits in the cab (hidden, collisions off), the
+##     joystick goes to AmbulanceController.set_drive_input(), the ambulance's chase camera
+##     is used, and the LOOK pad orbits it.
 ## See documentation/ARCHITECTURE.md.
 
 @export var move_speed: float = 4.0            ## m/s walking
@@ -30,6 +33,7 @@ const CAMERA_TRANSITION_TIME: float = 0.65     ## s to ease between walking and 
 var movement_input: Vector2 = Vector2.ZERO       ## left joystick, after the dead zone
 var look_movement_input: Vector2 = Vector2.ZERO  ## right pad when it acts as a stick (unused for now)
 var grabbed_stretcher: StretcherController       ## set while operating the stretcher
+var driving_vehicle: AmbulanceController         ## set while driving the ambulance
 
 var _camera_tween: Tween
 var _camera_transitioning: bool = false          ## look input is ignored while true
@@ -40,6 +44,9 @@ var _walk_camera_fov: float
 var _stretcher_camera_yaw: float = 0.0
 var _stretcher_camera_pitch: float = STRETCHER_CAMERA_DEFAULT_PITCH
 var _stretcher_facing_yaw_offset: float = 0.0
+var _walking_collision_layer: int = 1            ## restored when getting out of the ambulance
+var _walking_collision_mask: int = 1
+var _restore_collision_next_tick: bool = false   ## see exit_driving_mode()
 
 
 func _ready() -> void:
@@ -63,6 +70,9 @@ func set_look_movement_input(input_vector: Vector2) -> void:
 ## Turns the view by a drag amount. Walking: turns the body and tilts the camera.
 ## Operating the stretcher: orbits the camera. Ignored during camera transitions.
 func apply_look(look_delta: Vector2) -> void:
+	if is_instance_valid(driving_vehicle):
+		driving_vehicle.apply_camera_look(look_delta)
+		return
 	if _camera_transitioning:
 		return
 	if is_instance_valid(grabbed_stretcher):
@@ -130,6 +140,47 @@ func exit_stretcher_mode() -> void:
 
 
 # ======================================================================================
+# Driving mode (called by PickupInteractor after AmbulanceController.start_driving())
+# ======================================================================================
+
+func is_driving() -> bool:
+	return is_instance_valid(driving_vehicle)
+
+
+## Into the cab: hidden, no collisions (so the player can't push the ambulance from
+## inside), and the ambulance's chase camera takes over.
+func enter_driving_mode(vehicle: AmbulanceController) -> void:
+	driving_vehicle = vehicle
+	movement_input = Vector2.ZERO
+	look_movement_input = Vector2.ZERO
+	velocity = Vector3.ZERO
+	_walking_collision_layer = collision_layer
+	_walking_collision_mask = collision_mask
+	collision_layer = 0
+	collision_mask = 0
+	$BodyMesh.visible = false
+	global_position = vehicle.get_driver_seat_position()
+
+
+## Out beside the driver's door, facing the way the ambulance faces, back in first person.
+func exit_driving_mode(exit_transform: Transform3D) -> void:
+	if is_instance_valid(driving_vehicle):
+		driving_vehicle.set_drive_input(Vector2.ZERO)
+	driving_vehicle = null
+	movement_input = Vector2.ZERO
+	look_movement_input = Vector2.ZERO
+	velocity = Vector3.ZERO
+	global_transform = exit_transform
+	# Collisions come back next physics tick. Godot passes the new position to the physics
+	# engine only at the start of the next tick; switched on now, the body would still be
+	# in the cab for one step and shove the ambulance sideways.
+	_restore_collision_next_tick = true
+	$BodyMesh.visible = true
+	player_camera.rotation = Vector3.ZERO
+	player_camera.make_current()
+
+
+# ======================================================================================
 # Camera
 # ======================================================================================
 
@@ -184,6 +235,16 @@ func _on_camera_transition_finished() -> void:
 # ======================================================================================
 
 func _physics_process(delta: float) -> void:
+	if _restore_collision_next_tick:
+		_restore_collision_next_tick = false
+		collision_layer = _walking_collision_layer
+		collision_mask = _walking_collision_mask
+	if is_instance_valid(driving_vehicle):
+		# Ride in the cab and pass the joystick on. No move_and_slide: collisions are off.
+		global_position = driving_vehicle.get_driver_seat_position()
+		velocity = Vector3.ZERO
+		driving_vehicle.set_drive_input(_combined_movement_input())
+		return
 	if is_instance_valid(grabbed_stretcher):
 		_follow_stretcher(delta)
 		return

@@ -61,7 +61,18 @@ Add an in-game radio request and clear arrival feedback. Scenario-defined backup
 
 ### Milestone 16 — Ambulance loading and hospital handover (early work in progress)
 
-Add a parked ambulance, an alignment-checked LOAD action, and a short loading animation. Fade to a simple hospital bay and let the player wheel the patient to a bed. Use **MIST** for the touch-friendly verbal handover: Mechanism/Medical complaint, Injuries/Illness, Signs, Treatment. Score accuracy against the scenario and event log. Driving remains deferred. The current early slice covers only the parked vehicle and stretcher loading; hospital handover awaits approved scenario content.
+Add a parked ambulance, an alignment-checked LOAD action, and a short loading animation. Fade to a simple hospital bay and let the player wheel the patient to a bed. Use **MIST** for the touch-friendly verbal handover: Mechanism/Medical complaint, Injuries/Illness, Signs, Treatment. Score accuracy against the scenario and event log. Done so far: the parked ambulance, forgiving LOAD, joystick driving with real vehicle physics, and an early road to a hospital bay; stopping in the bay ends the training mission. Hospital handover awaits approved scenario content.
+
+### Milestone 16b — Street details for the drive
+
+The road and hospital exist in an early form (`scripts/world/drive_world.gd`). Add the details that make it read as a real street, keeping the iPad load small (everything tiled or distance-limited so only what is in view is drawn, shared materials, no per-frame scripts on props):
+
+- Street lights along the road and at the corner, with lamp heads that glow (no real lights, to keep rendering cheap).
+- Traffic poles: traffic lights at the corner, stop and give-way signs, speed-limit signs.
+- Garbage cans and bins near the hospital entrance and along a sidewalk.
+- Sidewalks and kerbs along the road; a few low buildings or fences along the way so the roadside is not empty grass.
+- Optional later: parked cars along the road, trees, a second route.
+- Keep the generic, unbranded look; no real hospital or service names.
 
 ### Milestone 17 — Scenario, scoring, and debrief
 
