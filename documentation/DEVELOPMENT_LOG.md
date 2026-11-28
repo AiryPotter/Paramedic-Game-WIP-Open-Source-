@@ -112,3 +112,15 @@
 - Updated `documentation/ARCHITECTURE.md` for the game flow, GameState, objectives and ambulance.
 - Verified on a computer in Godot 4.7.2 (headless, 60 fps, iPad-sized view): 58/58 QA checks pass; every check that passed before the combine reports the same measured values. Menu → START → training scene runs without errors, and all 34 scripts, scenes and resources load.
 - Runtime validation is pending on iPad: the main menu, settings and control editor, PAUSE and its buttons, then the full mission (assess, transfer, raise, wheel to the ambulance, LOAD) and the objective text at each step.
+
+## Lighting and materials pass (Claude Code, 2026-11-28)
+
+- Requested by the developer: the world looked too low-detail. Chosen approach: lighting and materials only, in a clean stylised look; shapes, sizes and collisions are unchanged.
+- Training scene: procedural sky that lights and reflects on everything, warm sun with soft shadows, light fog, gentle glow, ACES tone mapping.
+- Ground: new `shaders/training_ground.gdshader` draws asphalt, parking bays for the three vehicles, a yellow hatched loading box behind the ambulance, and a concrete kerb.
+- Surfaces: new `scripts/visual/surface_materials.gd` (paint, glass, metal, rubber, plastic, fabric, skin, lamp). Vehicles and bystanders use it; the ambulance, stretcher, bags, KOLE and mannequin scenes use the same values. The stretcher deck is now a dark-blue mattress so the mannequin stands out. Head, tail and ambulance lights and the KOLE screen glow slightly.
+- Smoother round parts: more segments on wheels, heads and limbs.
+- Project settings: 4x MSAA anti-aliasing and soft shadow filtering on the Mobile renderer.
+- Documented in `documentation/ARCHITECTURE.md`, section 9 "Look and lighting".
+- Verified on a computer in Godot 4.7.2: 58/58 QA checks pass; the training scene renders without errors.
+- Runtime validation is pending on iPad: overall look, frame rate (MSAA, shadows and glow are the main costs), and that the lot markings line up with the vehicles.

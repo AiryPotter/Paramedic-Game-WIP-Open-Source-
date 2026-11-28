@@ -17,10 +17,12 @@ func _build_vehicle() -> void:
 
 
 func _build_car() -> void:
-	var paint := Color(0.06, 0.38, 0.78, 1.0)
-	var glass := Color(0.12, 0.25, 0.32, 1.0)
-	var dark := Color(0.08, 0.1, 0.12, 1.0)
-	var chrome := Color(0.58, 0.64, 0.66, 1.0)
+	var paint := SurfaceMaterials.paint(Color(0.06, 0.38, 0.78, 1.0))
+	var glass := SurfaceMaterials.glass()
+	var dark := SurfaceMaterials.rubber(Color(0.08, 0.1, 0.12, 1.0))
+	var chrome := SurfaceMaterials.metal(Color(0.7, 0.74, 0.76, 1.0))
+	var headlight := SurfaceMaterials.lamp(Color(1.0, 0.88, 0.56, 1.0), 0.5)
+	var taillight := SurfaceMaterials.lamp(Color(0.86, 0.08, 0.05, 1.0), 0.5)
 
 	_add_box("LowerBody", Vector3(1.95, 0.55, 3.6), Vector3(0.0, 0.67, 0.0), paint)
 	_add_box("Hood", Vector3(1.84, 0.28, 1.1), Vector3(0.0, 0.98, -1.12), paint)
@@ -34,10 +36,10 @@ func _build_car() -> void:
 	_add_box("FrontBumper", Vector3(1.95, 0.16, 0.14), Vector3(0.0, 0.4, -1.84), dark)
 	_add_box("RearBumper", Vector3(1.95, 0.16, 0.14), Vector3(0.0, 0.4, 1.84), dark)
 	_add_box("FrontGrille", Vector3(0.72, 0.23, 0.06), Vector3(0.0, 0.72, -1.84), dark)
-	_add_box("HeadlightLeft", Vector3(0.3, 0.17, 0.07), Vector3(-0.68, 0.83, -1.84), Color(1.0, 0.88, 0.56, 1.0))
-	_add_box("HeadlightRight", Vector3(0.3, 0.17, 0.07), Vector3(0.68, 0.83, -1.84), Color(1.0, 0.88, 0.56, 1.0))
-	_add_box("TailLightLeft", Vector3(0.25, 0.2, 0.07), Vector3(-0.7, 0.82, 1.84), Color(0.82, 0.08, 0.05, 1.0))
-	_add_box("TailLightRight", Vector3(0.25, 0.2, 0.07), Vector3(0.7, 0.82, 1.84), Color(0.82, 0.08, 0.05, 1.0))
+	_add_box("HeadlightLeft", Vector3(0.3, 0.17, 0.07), Vector3(-0.68, 0.83, -1.84), headlight)
+	_add_box("HeadlightRight", Vector3(0.3, 0.17, 0.07), Vector3(0.68, 0.83, -1.84), headlight)
+	_add_box("TailLightLeft", Vector3(0.25, 0.2, 0.07), Vector3(-0.7, 0.82, 1.84), taillight)
+	_add_box("TailLightRight", Vector3(0.25, 0.2, 0.07), Vector3(0.7, 0.82, 1.84), taillight)
 	_add_wheels(1.0, 1.08, 1.08, chrome)
 
 	_add_collision_box("BodyCollision", Vector3(1.98, 0.78, 3.7), Vector3(0.0, 0.68, 0.0))
@@ -45,10 +47,12 @@ func _build_car() -> void:
 
 
 func _build_pickup_truck() -> void:
-	var paint := Color(0.82, 0.16, 0.08, 1.0)
-	var glass := Color(0.12, 0.24, 0.3, 1.0)
-	var dark := Color(0.08, 0.1, 0.12, 1.0)
-	var chrome := Color(0.58, 0.64, 0.66, 1.0)
+	var paint := SurfaceMaterials.paint(Color(0.82, 0.16, 0.08, 1.0))
+	var glass := SurfaceMaterials.glass()
+	var dark := SurfaceMaterials.rubber(Color(0.08, 0.1, 0.12, 1.0))
+	var chrome := SurfaceMaterials.metal(Color(0.7, 0.74, 0.76, 1.0))
+	var headlight := SurfaceMaterials.lamp(Color(1.0, 0.88, 0.56, 1.0), 0.5)
+	var taillight := SurfaceMaterials.lamp(Color(0.86, 0.08, 0.05, 1.0), 0.5)
 
 	_add_box("LowerBody", Vector3(2.0, 0.56, 4.2), Vector3(0.0, 0.66, 0.0), paint)
 	_add_box("Hood", Vector3(1.9, 0.3, 1.15), Vector3(0.0, 0.98, -1.42), paint)
@@ -66,10 +70,10 @@ func _build_pickup_truck() -> void:
 	_add_box("FrontBumper", Vector3(2.08, 0.17, 0.14), Vector3(0.0, 0.4, -2.14), dark)
 	_add_box("RearBumper", Vector3(2.08, 0.17, 0.14), Vector3(0.0, 0.4, 2.14), dark)
 	_add_box("FrontGrille", Vector3(0.8, 0.25, 0.06), Vector3(0.0, 0.73, -2.14), dark)
-	_add_box("HeadlightLeft", Vector3(0.3, 0.18, 0.07), Vector3(-0.72, 0.84, -2.14), Color(1.0, 0.88, 0.56, 1.0))
-	_add_box("HeadlightRight", Vector3(0.3, 0.18, 0.07), Vector3(0.72, 0.84, -2.14), Color(1.0, 0.88, 0.56, 1.0))
-	_add_box("TailLightLeft", Vector3(0.24, 0.22, 0.07), Vector3(-0.8, 0.84, 2.14), Color(0.9, 0.08, 0.04, 1.0))
-	_add_box("TailLightRight", Vector3(0.24, 0.22, 0.07), Vector3(0.8, 0.84, 2.14), Color(0.9, 0.08, 0.04, 1.0))
+	_add_box("HeadlightLeft", Vector3(0.3, 0.18, 0.07), Vector3(-0.72, 0.84, -2.14), headlight)
+	_add_box("HeadlightRight", Vector3(0.3, 0.18, 0.07), Vector3(0.72, 0.84, -2.14), headlight)
+	_add_box("TailLightLeft", Vector3(0.24, 0.22, 0.07), Vector3(-0.8, 0.84, 2.14), taillight)
+	_add_box("TailLightRight", Vector3(0.24, 0.22, 0.07), Vector3(0.8, 0.84, 2.14), taillight)
 	_add_wheels(1.05, 1.35, 1.35, chrome)
 
 	_add_collision_box("BodyCollision", Vector3(2.05, 0.82, 4.25), Vector3(0.0, 0.68, 0.0))
@@ -77,20 +81,20 @@ func _build_pickup_truck() -> void:
 	_add_collision_box("BedCollision", Vector3(1.76, 0.14, 1.58), Vector3(0.0, 1.0, 1.25))
 
 
-func _add_wheels(side_offset: float, front_z: float, rear_z: float, hub_material_color: Color) -> void:
+func _add_wheels(side_offset: float, front_z: float, rear_z: float, hub_material: Material) -> void:
 	for side in [-1.0, 1.0]:
-		_add_wheel(side * side_offset, front_z, hub_material_color)
-		_add_wheel(side * side_offset, -rear_z, hub_material_color)
+		_add_wheel(side * side_offset, front_z, hub_material)
+		_add_wheel(side * side_offset, -rear_z, hub_material)
 
 
-func _add_wheel(x: float, z: float, hub_color: Color) -> void:
-	_add_cylinder("Tire", 0.34, 0.2, Vector3(x, 0.36, z), Color(0.07, 0.08, 0.09, 1.0), true)
+func _add_wheel(x: float, z: float, hub_material: Material) -> void:
+	_add_cylinder("Tire", 0.34, 0.2, Vector3(x, 0.36, z), SurfaceMaterials.rubber(), true)
 	_add_cylinder(
 		"WheelHub",
 		0.16,
 		0.035,
 		Vector3(x + signf(x) * 0.11, 0.36, z),
-		hub_color,
+		hub_material,
 		true
 	)
 
@@ -99,7 +103,7 @@ func _add_box(
 	part_name: String,
 	box_size: Vector3,
 	part_position: Vector3,
-	color: Color,
+	material: Material,
 	part_rotation: Vector3 = Vector3.ZERO
 ) -> void:
 	var mesh_instance := MeshInstance3D.new()
@@ -107,7 +111,7 @@ func _add_box(
 	var box_mesh := BoxMesh.new()
 	box_mesh.size = box_size
 	mesh_instance.mesh = box_mesh
-	mesh_instance.material_override = _material(color)
+	mesh_instance.material_override = material
 	mesh_instance.position = part_position
 	mesh_instance.rotation = part_rotation
 	add_child(mesh_instance)
@@ -118,7 +122,7 @@ func _add_cylinder(
 	radius: float,
 	cylinder_height: float,
 	part_position: Vector3,
-	color: Color,
+	material: Material,
 	rotate_to_axle: bool = false
 ) -> void:
 	var mesh_instance := MeshInstance3D.new()
@@ -127,9 +131,9 @@ func _add_cylinder(
 	cylinder_mesh.top_radius = radius
 	cylinder_mesh.bottom_radius = radius
 	cylinder_mesh.height = cylinder_height
-	cylinder_mesh.radial_segments = 12
+	cylinder_mesh.radial_segments = 24
 	mesh_instance.mesh = cylinder_mesh
-	mesh_instance.material_override = _material(color)
+	mesh_instance.material_override = material
 	mesh_instance.position = part_position
 	if rotate_to_axle:
 		mesh_instance.rotation.z = PI * 0.5
@@ -144,10 +148,3 @@ func _add_collision_box(shape_name: String, shape_size: Vector3, shape_position:
 	collision.shape = box_shape
 	collision.position = shape_position
 	add_child(collision)
-
-
-func _material(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.78
-	return material

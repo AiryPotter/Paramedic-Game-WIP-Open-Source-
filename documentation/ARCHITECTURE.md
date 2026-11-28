@@ -3,7 +3,7 @@
 A guide to the Paramedic Simulator prototype for someone who can program but has not seen this project. Read this first, then the script you want to change. Every gameplay script also starts with a short summary of its own.
 
 **Engine:** Godot 4.7, Mobile renderer, GDScript only (Xogot on iPad cannot run C# or compiled add-ons).
-**State described:** after the 2026-11-27 combine of `merged-edition` (menus, ambulance, vehicles, bystanders) with the approved fixes and readability cleanup.
+**State described:** after the 2026-11-27 combine of `merged-edition` (menus, ambulance, vehicles, bystanders) with the approved fixes and readability cleanup, plus the 2026-11-28 lighting and materials pass.
 
 ---
 
@@ -168,7 +168,7 @@ Stretcher (RigidBody3D, 26 kg)
 │   ├── Deck                       mesh only
 │   └── PadArea (Area3D)           thin sensor on the pad top: things touching it stick
 ├── SideRail x2, Crossbar x2       chassis meshes; stay put when the deck lowers
-├── CollisionDeck                  deck collider, a DIRECT child (see section 10); follows the deck
+├── CollisionDeck                  deck collider, a DIRECT child (see section 11); follows the deck
 ├── CollisionFloorSupport          low box under the frame
 ├── WheelCollision x4              wheel colliders, direct children
 ├── Caster x4 (Node3D)             wheel visuals that turn and widen
@@ -238,7 +238,31 @@ flowchart LR
 
 ---
 
-## 9. Collision layers
+## 9. Look and lighting
+
+The shapes are still simple boxes, cylinders and capsules. What makes them read as a real place is the lighting and the surfaces:
+
+- **Sky and sun** (`WorldEnvironment` and `DirectionalLight3D` in `scenes/main/main.tscn`): a procedural sky that also lights and reflects on everything, a warm sun with soft shadows out to 40 m, light fog, gentle glow for lamps and screens, and ACES tone mapping.
+- **Ground** (`shaders/training_ground.gdshader`): asphalt with grain and faint stains, white parking bays for the truck, ambulance and car, a yellow hatched loading box behind the ambulance ramp, and a concrete kerb at the edge. All drawn by the shader, no texture files. Its line positions are in world metres, so **if you move a vehicle in `main.tscn`, move its bay lines in the shader too.**
+- **Surfaces** (`scripts/visual/surface_materials.gd`, class `SurfaceMaterials`): one recipe per kind of surface. Code-built props call these, and each material is built once and shared. Scenes saved as `.tscn` files keep their own materials set to the same numbers:
+
+| Recipe | Roughness | Metallic | Extra | Used for |
+|---|---|---|---|---|
+| `paint` | 0.32 | 0 | clear coat 0.6 | vehicle and ambulance bodies |
+| `glass` | 0.06 | 0.6 | | windows (opaque, so no transparency cost) |
+| `metal` | 0.3 | 0.85 | | wheel hubs, stretcher frame |
+| `rubber` | 0.82 | 0 | | tyres, bumpers, trim |
+| `plastic` | 0.45 | 0 | | KOLE case, shoes, test pickup |
+| `fabric` | 0.92 | 0 | rim 0.25 | clothing, bags |
+| `skin` | 0.58 | 0 | rim 0.3 | bystanders, mannequin |
+| `lamp` | 0.25 | 0 | emission | head and tail lights, KOLE screen |
+
+- **Project settings** (`project.godot`): 4x MSAA anti-aliasing (smooth edges; cheap on iPad GPUs) and soft shadow filtering on the Mobile renderer.
+- Only Mobile-renderer features are used. SSAO, SSR, SDFGI, volumetric fog and subsurface scattering are not available there, so don't add them.
+
+---
+
+## 10. Collision layers
 
 | Layer | Used by |
 |---|---|
@@ -249,7 +273,7 @@ The aim ray checks layers 1 and 2 and includes areas. The pad sensor has no laye
 
 ---
 
-## 10. Things that will bite you
+## 11. Things that will bite you
 
 1. **A `CollisionShape3D` only works as a direct child of a physics body or `Area3D`.** Put it under a plain `Node3D` and Godot silently ignores it. This happened to the deck in November 2026. The QA test "Stretcher collision shapes are direct children of collision bodies" now catches it.
 2. **Change a rigid body's velocity inside `_integrate_forces` when the physics engine must see it this step.** Changes in `_physics_process` can be overwritten by the engine's own state, which is why bumps once disappeared.
@@ -259,10 +283,11 @@ The aim ray checks layers 1 and 2 and includes areas. The pad sensor has no laye
 6. **GDScript in Godot 4.7 is stricter than older examples online.** `:=` fails when the right side has no known type (for example `.get()` or `==` on an untyped value): write the type, `var x: bool = ...`. Lists of text join as `", ".join(list)`, not `list.join(", ")`. Both of these stopped scripts loading in November 2026.
 7. **GDScript only.** No C#, no GDExtension. Borrowed add-ons must be pure GDScript with a permissive license (see `claude_suggestions/2026-11-25-open-source-borrowing.md`).
 8. **`claude_suggestions/2026-11-27-suggested-code/` has a `.gdignore`** so Godot does not load the suggestion scripts. Keep it.
+9. **A new `class_name` is only known after Godot rescans the project.** Until then other scripts using it fail with "Identifier not declared". Opening the project in the editor (or Xogot) does the rescan; headless runs on a computer need `--import` first.
 
 ---
 
-## 11. Key numbers
+## 12. Key numbers
 
 | What | Value | Where |
 |---|---|---|
@@ -280,7 +305,7 @@ The aim ray checks layers 1 and 2 and includes areas. The pad sensor has no laye
 
 ---
 
-## 12. Testing
+## 13. Testing
 
 **On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 58 checks (including the whole mission: assess, transfer, raise, load), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
 
@@ -294,7 +319,7 @@ Godot_v4.7.2-stable_win64_console.exe --headless --fixed-fps 60 --path . --scrip
 
 ---
 
-## 13. Where to go next
+## 14. Where to go next
 
 - `documentation/GAME_DESIGN.md`: what the game should become.
 - `documentation/DEVELOPMENT_LOG.md`: what each milestone changed.

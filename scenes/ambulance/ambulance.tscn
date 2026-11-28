@@ -55,28 +55,38 @@ size = Vector3(3.8, 2.2, 4.0)
 
 [sub_resource type="CylinderMesh" id="Mesh_tire"]
 height = 0.22
-radial_segments = 12
+radial_segments = 24
 radius = 0.38
 
 [sub_resource type="StandardMaterial3D" id="Material_white"]
-albedo_color = Color(0.88, 0.9, 0.88, 1)
-roughness = 0.82
+albedo_color = Color(0.92, 0.93, 0.92, 1)
+roughness = 0.32
+clearcoat_enabled = true
+clearcoat = 0.6
+clearcoat_roughness = 0.15
 
 [sub_resource type="StandardMaterial3D" id="Material_blue"]
 albedo_color = Color(0.08, 0.34, 0.57, 1)
-roughness = 0.8
+roughness = 0.32
+clearcoat_enabled = true
+clearcoat = 0.6
+clearcoat_roughness = 0.15
 
 [sub_resource type="StandardMaterial3D" id="Material_glass"]
-albedo_color = Color(0.11, 0.24, 0.31, 1)
-roughness = 0.28
+albedo_color = Color(0.07, 0.13, 0.17, 1)
+metallic = 0.6
+roughness = 0.06
 
 [sub_resource type="StandardMaterial3D" id="Material_dark"]
 albedo_color = Color(0.045, 0.06, 0.07, 1)
-roughness = 0.92
+roughness = 0.82
 
 [sub_resource type="StandardMaterial3D" id="Material_red"]
-albedo_color = Color(0.72, 0.12, 0.1, 1)
-roughness = 0.75
+albedo_color = Color(0.86, 0.1, 0.08, 1)
+roughness = 0.25
+emission_enabled = true
+emission = Color(0.86, 0.1, 0.08, 1)
+emission_energy_multiplier = 0.8
 
 [node name="Ambulance" type="Node3D" groups=["ambulance"]]
 script = ExtResource("1_ambulance")

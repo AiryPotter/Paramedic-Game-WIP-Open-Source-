@@ -28,6 +28,7 @@ A paramedic video game designed to prepare students for the logistical challenge
   - LOWER and RAISE for loading (the stretcher stays put while lowered).
 - A neutral training mannequin that can be assessed, then transferred onto a lowered, lined-up stretcher (placeholder only; it cannot be picked up).
 - A generic parked ambulance with an alignment-checked LOAD, plus a parked car, a pickup truck and four bystanders as obstacles.
+- A sunlit training lot: sky, soft shadows, painted parking bays and a loading box behind the ambulance, with glossy paint, glass, metal, rubber and fabric surfaces.
 - An on-device test runner (`tests/qa_runner.tscn`).
 
 Most of this still needs testing on iPad. See the [development log](https://github.com/AiryPotter/Paramedic-Game-WIP-Open-Source-/blob/main/documentation/DEVELOPMENT_LOG.md) for what has been confirmed.
@@ -83,7 +84,9 @@ scripts/
   patient/                 Mannequin assessment and transfer
   ambulance/               Ambulance loading checks
   props/                   Vehicles and bystanders, built from simple shapes
+  visual/                  Shared surface materials (paint, glass, metal, fabric...)
   ui/                      Menus and the control layout editor
+shaders/                   Training-lot ground (asphalt and painted markings)
 ui/mobile_controls.gd      Touch joystick, LOOK pad and buttons
 tests/                     QA runner (on iPad) and headless launcher (on a computer)
 assets/                    Models, materials, textures (empty so far)

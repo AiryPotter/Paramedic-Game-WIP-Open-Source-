@@ -12,16 +12,44 @@
 [ext_resource type="PackedScene" path="res://scenes/props/pickup_truck.tscn" id="10_pickup_truck"]
 [ext_resource type="PackedScene" path="res://scenes/props/bystander.tscn" id="11_bystander"]
 [ext_resource type="PackedScene" path="res://scenes/ambulance/ambulance.tscn" id="12_ambulance"]
+[ext_resource type="Shader" path="res://shaders/training_ground.gdshader" id="13_ground_shader"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_training"]
+sky_top_color = Color(0.26, 0.5, 0.82, 1)
+sky_horizon_color = Color(0.7, 0.8, 0.9, 1)
+sky_curve = 0.12
+ground_bottom_color = Color(0.22, 0.25, 0.22, 1)
+ground_horizon_color = Color(0.6, 0.66, 0.68, 1)
+ground_curve = 0.05
+sun_angle_max = 20.0
+sun_curve = 0.08
+
+[sub_resource type="Sky" id="Sky_training"]
+sky_material = SubResource("SkyMaterial_training")
+radiance_size = 2
 
 [sub_resource type="Environment" id="Environment_training"]
-background_mode = 1
-background_color = Color(0.12, 0.18, 0.22, 1)
-ambient_light_source = 2
-ambient_light_color = Color(0.72, 0.78, 0.84, 1)
-ambient_light_energy = 0.8
+background_mode = 2
+sky = SubResource("Sky_training")
+ambient_light_source = 3
+ambient_light_energy = 1.0
+reflected_light_source = 2
+tonemap_mode = 3
+tonemap_exposure = 1.05
+tonemap_white = 6.0
+glow_enabled = true
+glow_intensity = 0.4
+glow_bloom = 0.04
+glow_hdr_threshold = 0.9
+fog_enabled = true
+fog_light_color = Color(0.7, 0.78, 0.86, 1)
+fog_density = 0.006
+fog_sky_affect = 0.0
+adjustment_enabled = true
+adjustment_saturation = 1.1
 
-[sub_resource type="StandardMaterial3D" id="Material_floor"]
-albedo_color = Color(0.48, 0.46, 0.4, 1)
+[sub_resource type="ShaderMaterial" id="Material_floor"]
+shader = ExtResource("13_ground_shader")
 
 [sub_resource type="BoxMesh" id="BoxMesh_floor"]
 size = Vector3(24, 0.2, 24)
@@ -44,7 +72,12 @@ environment = SubResource("Environment_training")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=547214209]
 transform = Transform3D(0.8253356, 0.4050497, -0.3933902, 0, 0.6967067, 0.7173561, 0.5646425, -0.59205955, 0.57501686, 0, 0, 0)
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 1.25
 shadow_enabled = true
+shadow_blur = 1.5
+directional_shadow_mode = 1
+directional_shadow_max_distance = 40.0
 
 [node name="TrainingFloor" type="StaticBody3D" parent="." unique_id=30691957]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
