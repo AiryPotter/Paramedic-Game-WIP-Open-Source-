@@ -30,6 +30,8 @@ A paramedic video game designed to prepare students for the logistical challenge
 - A generic ambulance with a forgiving LOAD, then **driving**: real wheels and suspension, steered with the same joystick, chase, cab and overhead cameras, and a road from the training lot to a hospital bay where the mission ends.
 - A small town around the training lot: a street loop, a cross street, sidewalks and shops. The parked car and pickup truck can be driven too.
 - Four bystanders.
+- Rear doors that must be closed and latched before the ambulance moves, shelves for the equipment, and a hospital handover with a MIST report screen (placeholder text until approved content is supplied).
+- A paramedic avatar, with first- and third-person views while walking.
 - A sunlit training lot: sky, soft shadows, painted parking bays and a loading box behind the ambulance, with glossy paint, glass, metal, rubber and fabric surfaces.
 - An on-device test runner (`tests/qa_runner.tscn`).
 
@@ -43,7 +45,7 @@ Most of this still needs testing on iPad. See the [development log](https://gith
 | Right LOOK pad | Look around. While holding the stretcher or driving, it orbits the camera. |
 | INTERACT | Pick up or drop items, grab or release the stretcher, assess or transfer the patient, load the stretcher into the ambulance, get into a vehicle (DRIVE AMBULANCE / CAR / TRUCK) and out (EXIT, once stopped). The label changes with what you aim at. |
 | TOSS | Toss the item you are holding |
-| VIEW | While driving: switch between CHASE, CAB and OVERHEAD cameras |
+| VIEW | Walking: first or third person. Driving: CHASE, CAB or OVERHEAD camera |
 | FRONT / REAR | Lock or free the front or rear casters (while holding the stretcher) |
 | PUSH | Let go of the stretcher and push it so it coasts. At the ambulance's rear, when ready, it reads LOAD STRETCHER. |
 | LOWER / RAISE | Lower the stretcher for loading, or raise it for moving (only when stopped) |

@@ -161,6 +161,7 @@ func _run_suite() -> void:
 	await _test_cargo_security()
 	await _test_shelf_stow_and_take()
 	_test_ambulance_details()
+	await _test_avatar_and_third_person()
 	await _test_car_and_truck_driving()
 	_test_town_map()
 	_test_street_details()
@@ -1110,6 +1111,69 @@ func _test_hospital_handover() -> void:
 		""
 	)
 	hospital.queue_free()
+	await get_tree().process_frame
+
+
+## Milestone 16: the paramedic avatar. First person never draws it in the player's own
+## camera; VIEW switches to third person; interaction and carrying still work there.
+func _test_avatar_and_third_person() -> void:
+	var avatar := _player.get_node_or_null("Avatar") as Node3D
+	var first_person_hides := (_camera.cull_mask & ParamedicAvatar.AVATAR_LAYER) == 0
+	_record(
+		"Paramedic avatar built; first person hides it from the player's own camera",
+		avatar != null and avatar.get_child_count() > 20 and avatar.visible and first_person_hides,
+		"%d avatar parts." % (avatar.get_child_count() if avatar != null else 0)
+	)
+
+	# Somewhere open in the lot, facing north (-Z).
+	_player.global_position = Vector3(-6.0, 0.05, 6.0)
+	_player.rotation = Vector3.ZERO
+	_player.velocity = Vector3.ZERO
+	var view_button := _mobile_controls.get_node_or_null("ViewButton") as Button
+	await get_tree().process_frame
+	view_button.emit_signal("pressed")
+	await _wait_for_property_bool(_player, "_camera_transitioning", false, MAX_TRANSITION_FRAMES)
+	await get_tree().process_frame
+	_record(
+		"VIEW switches walking to third person: camera behind, avatar shown",
+		bool(_player.get("third_person")) and _camera.position.z > 2.5
+		and (_camera.cull_mask & ParamedicAvatar.AVATAR_LAYER) != 0 and view_button.text == "VIEW: 3RD",
+		view_button.text
+	)
+
+	# Put the teal bag 1.8 m in front, and tilt the third-person camera to aim at it.
+	var bag := _main.find_child("SecondaryBag", true, false) as RigidBody3D
+	bag.freeze = true
+	# Over-the-shoulder camera: the aim line runs 0.55 m right of the avatar.
+	bag.global_transform = Transform3D(Basis(), _player.global_position + Vector3(0.55, 0.19, -1.8))
+	var best_pitch := -0.3
+	var best_miss := INF
+	for step in range(80):
+		var pitch := -0.1 - step * 0.01
+		var camera_local := Vector3(0.55, 1.6, 0.0) + Basis(Vector3.RIGHT, pitch) * Vector3(0.0, 0.0, 3.6)
+		var camera_world := _player.to_global(camera_local)
+		var direction := (_player.global_basis * Basis(Vector3.RIGHT, pitch)) * Vector3(0.0, 0.0, -1.0)
+		var to_bag := bag.global_position - camera_world
+		var miss := (to_bag - direction * to_bag.dot(direction)).length()
+		if miss < best_miss:
+			best_miss = miss
+			best_pitch = pitch
+	_player.call("set_third_person_pitch", best_pitch)
+	bag.freeze = false
+	await _wait_physics_frames(3)
+	_interactor.call("request_interaction")
+	await _wait_physics_frames(3)
+	var held: bool = _interactor.get("held_object") == bag
+	var carried_distance := bag.global_position.distance_to(_player.global_position + Vector3(0.0, 1.1, 0.0))
+	_record(
+		"Third person: aim and pick up the teal bag; it is carried in front of the avatar",
+		held and carried_distance < 1.2,
+		"Carried %.2f m from the chest." % carried_distance
+	)
+	_interactor.call("request_interaction")  # drop it
+	await _wait_physics_frames(3)
+	view_button.emit_signal("pressed")
+	await _wait_for_property_bool(_player, "_camera_transitioning", false, MAX_TRANSITION_FRAMES)
 	await get_tree().process_frame
 
 

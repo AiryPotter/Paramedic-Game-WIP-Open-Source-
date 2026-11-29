@@ -97,7 +97,7 @@ func _process(_delta: float) -> void:
 	if driving != _last_driving:
 		_last_driving = driving
 		_reset_touch_state()
-	view_button.visible = driving
+	view_button.visible = interactor.can_change_view()
 	view_button.text = interactor.get_view_label()
 	front_lock_button.visible = stretcher_grabbed
 	rear_lock_button.visible = stretcher_grabbed
@@ -270,11 +270,7 @@ func _build_buttons() -> void:
 		"StretcherHeightButton", "LOWER", "Lower the stretcher for patient loading, or raise it for transport.",
 		220.0, -438.0, 16, 10, COLORS_HEIGHT, false, interactor.request_height_toggle
 	)
-	# Shares TOSS's spot: nobody holds an item while driving.
-	view_button = _make_button(
-		"ViewButton", "VIEW", "Switch the driving camera: chase, cab or overhead.",
-		220.0, -222.0, 16, 10, COLORS_VIEW, false, interactor.cycle_vehicle_view
-	)
+	_build_view_button()
 
 
 ## A 64 px tall button centered horizontally, top_offset px above the screen's bottom.
@@ -352,6 +348,31 @@ func _build_status_panel() -> void:
 	status_label.add_theme_color_override("font_color", Color(0.93, 0.96, 0.98, 1.0))
 	status_panel.add_child(status_label)
 	add_child(status_panel)
+
+
+## VIEW sits under PAUSE: walking, first / third person; driving, chase / cab / overhead.
+func _build_view_button() -> void:
+	view_button = Button.new()
+	view_button.name = "ViewButton"
+	view_button.text = "VIEW: 1ST"
+	view_button.tooltip_text = "Switch the camera view."
+	view_button.focus_mode = Control.FOCUS_NONE
+	view_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	view_button.anchor_left = 1.0
+	view_button.anchor_right = 1.0
+	view_button.offset_left = -176.0
+	view_button.offset_right = -24.0
+	view_button.offset_top = 230.0
+	view_button.offset_bottom = 284.0
+	view_button.add_theme_font_size_override("font_size", 16)
+	var style := StyleBoxFlat.new()
+	style.bg_color = COLORS_VIEW[0]
+	style.border_color = COLORS_VIEW[1]
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(10)
+	view_button.add_theme_stylebox_override("normal", style)
+	view_button.pressed.connect(interactor.cycle_vehicle_view)
+	add_child(view_button)
 
 
 ## PAUSE sits at the top right, just under the status panel.

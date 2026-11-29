@@ -14,6 +14,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ambulance/ambulance.tscn" id="12_ambulance"]
 [ext_resource type="Shader" path="res://shaders/training_ground.gdshader" id="13_ground_shader"]
 [ext_resource type="Script" path="res://scripts/world/drive_world.gd" id="14_drive_world"]
+[ext_resource type="Script" path="res://scripts/player/paramedic_avatar.gd" id="15_avatar"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_training"]
 sky_top_color = Color(0.26, 0.5, 0.82, 1)
@@ -126,9 +127,8 @@ shirt_color = Color(0.56, 0.42, 0.2, 1)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5)
 script = ExtResource("1_player")
 
-[node name="BodyMesh" type="MeshInstance3D" parent="Player" unique_id=380245770]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
-mesh = SubResource("CapsuleMesh_player")
+[node name="Avatar" type="Node3D" parent="Player"]
+script = ExtResource("15_avatar")
 
 [node name="BodyCollision" type="CollisionShape3D" parent="Player" unique_id=1783173113]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)

@@ -5,7 +5,9 @@ class_name PlayerController
 ##
 ##   - The touch UI (ui/mobile_controls.gd) sends plain vectors: set_movement_input(),
 ##     set_look_movement_input() and apply_look(). This script never reads touches itself.
-##   - Walking: first-person camera at head height.
+##   - Walking: first-person camera at head height, or (VIEW) third person behind the
+##     paramedic avatar. The avatar (ParamedicAvatar) is on render layer 2, which the
+##     first-person camera skips, so it never fills the player's own view.
 ##   - Operating the stretcher: the camera eases out to an orbit view behind the player,
 ##     the player stands at the stretcher's handle, and the joystick drives the stretcher.
 ##   - Driving a vehicle (ambulance, car or truck): the player sits in the cab (hidden,
@@ -27,8 +29,17 @@ const STRETCHER_CAMERA_DEFAULT_PITCH: float = -0.36
 const STRETCHER_CAMERA_MIN_PITCH: float = -0.75
 const STRETCHER_CAMERA_MAX_PITCH: float = -0.12
 const CAMERA_TRANSITION_TIME: float = 0.65     ## s to ease between walking and stretcher views
+const FIRST_PERSON_CAMERA_POSITION: Vector3 = Vector3(0.0, 1.55, 0.0)
+const THIRD_PERSON_PIVOT: Vector3 = Vector3(0.0, 1.6, 0.0)   ## the camera orbits this point
+const THIRD_PERSON_DISTANCE: float = 3.6
+const THIRD_PERSON_SHOULDER: float = 0.55        ## over the right shoulder, so the crosshair is clear
+const THIRD_PERSON_PITCH_MIN: float = -0.9
+const THIRD_PERSON_PITCH_MAX: float = 0.35
+const THIRD_PERSON_HOLD: Vector3 = Vector3(0.0, 1.1, -0.75)  ## held items, in front of the chest
+const HEAD_HEIGHT: float = 1.55
 
 @onready var player_camera: Camera3D = $Camera3D
+@onready var avatar: Node3D = $Avatar
 
 var movement_input: Vector2 = Vector2.ZERO       ## left joystick, after the dead zone
 var look_movement_input: Vector2 = Vector2.ZERO  ## right pad when it acts as a stick (unused for now)
@@ -47,12 +58,15 @@ var _stretcher_facing_yaw_offset: float = 0.0
 var _walking_collision_layer: int = 1            ## restored when getting out of the ambulance
 var _walking_collision_mask: int = 1
 var _collision_restore_ticks: int = 0            ## see exit_driving_mode()
+var third_person: bool = false                   ## walking view: false = first person
+var _third_person_pitch: float = -0.3
 
 
 func _ready() -> void:
 	_walk_camera_position = player_camera.position
 	_walk_camera_rotation = player_camera.rotation
 	_walk_camera_fov = player_camera.fov
+	_update_avatar_visibility()
 
 
 # ======================================================================================
@@ -85,6 +99,9 @@ func apply_look(look_delta: Vector2) -> void:
 		_update_stretcher_camera_orbit()
 		return
 	rotation.y -= look_delta.x
+	if third_person:
+		set_third_person_pitch(_third_person_pitch - look_delta.y)
+		return
 	player_camera.rotation.x = clampf(
 		player_camera.rotation.x - look_delta.y,
 		minimum_look_pitch,
@@ -119,6 +136,7 @@ func enter_stretcher_mode(stretcher: StretcherController, facing_yaw_offset: flo
 		_walk_camera_fov = player_camera.fov
 		_walk_camera_saved = true
 	grabbed_stretcher = stretcher
+	_update_avatar_visibility()
 	look_movement_input = Vector2.ZERO
 	_stretcher_camera_yaw = 0.0
 	_stretcher_camera_pitch = STRETCHER_CAMERA_DEFAULT_PITCH
@@ -158,7 +176,7 @@ func enter_driving_mode(vehicle: DrivableVehicle) -> void:
 	_walking_collision_mask = collision_mask
 	collision_layer = 0
 	collision_mask = 0
-	$BodyMesh.visible = false
+	avatar.visible = false
 	global_position = vehicle.get_driver_seat_position()
 
 
@@ -177,9 +195,70 @@ func exit_driving_mode(exit_transform: Transform3D) -> void:
 	# (getting out by a button tap, as RETRY does, launched the ambulance).
 	force_update_transform()
 	_collision_restore_ticks = 2
-	$BodyMesh.visible = true
-	player_camera.rotation = Vector3.ZERO
+	avatar.visible = true
+	_snap_to_walking_camera()
 	player_camera.make_current()
+
+
+# ======================================================================================
+# First and third person (VIEW while walking)
+# ======================================================================================
+
+## Switches the walking view. Ignored while operating the stretcher, driving, or while the
+## camera is already moving.
+func toggle_view() -> void:
+	if is_instance_valid(grabbed_stretcher) or is_driving() or _camera_transitioning:
+		return
+	third_person = not third_person
+	if third_person:
+		_set_avatar_shown(true)  # before the camera pulls out
+	var pose := _walking_camera_pose()
+	_transition_camera(pose[0], pose[1], _walk_camera_fov)
+
+
+func set_third_person_pitch(pitch: float) -> void:
+	_third_person_pitch = clampf(pitch, THIRD_PERSON_PITCH_MIN, THIRD_PERSON_PITCH_MAX)
+	if third_person and not _camera_transitioning and not is_instance_valid(grabbed_stretcher):
+		_snap_to_walking_camera()
+
+
+## [position, rotation] of the walking camera for the current view.
+func _walking_camera_pose() -> Array:
+	if not third_person:
+		return [FIRST_PERSON_CAMERA_POSITION, Vector3.ZERO]
+	var offset := Basis(Vector3.RIGHT, _third_person_pitch) * Vector3(0.0, 0.0, THIRD_PERSON_DISTANCE)
+	var shoulder := Vector3(THIRD_PERSON_SHOULDER, 0.0, 0.0)
+	return [THIRD_PERSON_PIVOT + shoulder + offset, Vector3(_third_person_pitch, 0.0, 0.0)]
+
+
+func _snap_to_walking_camera() -> void:
+	var pose := _walking_camera_pose()
+	player_camera.position = pose[0]
+	player_camera.rotation = pose[1]
+	_update_avatar_visibility()
+
+
+## The player's own camera draws the avatar in third person and the stretcher view, never
+## in first person.
+func _update_avatar_visibility() -> void:
+	_set_avatar_shown(third_person or is_instance_valid(grabbed_stretcher))
+
+
+func _set_avatar_shown(shown: bool) -> void:
+	var all_layers := (1 << 20) - 1
+	player_camera.cull_mask = all_layers if shown else all_layers & ~ParamedicAvatar.AVATAR_LAYER
+
+
+## Where a held item goes: in front of the camera (first person) or in front of the
+## avatar's chest (third person).
+func get_hold_transform() -> Transform3D:
+	if third_person and not is_instance_valid(grabbed_stretcher):
+		return global_transform * Transform3D(Basis(), THIRD_PERSON_HOLD)
+	return ($Camera3D/HoldPoint as Node3D).global_transform
+
+
+func get_head_position() -> Vector3:
+	return global_position + Vector3(0.0, HEAD_HEIGHT, 0.0)
 
 
 # ======================================================================================
@@ -226,6 +305,7 @@ func _transition_camera(target_position: Vector3, target_rotation: Vector3, targ
 
 func _on_camera_transition_finished() -> void:
 	_camera_transitioning = false
+	_update_avatar_visibility()
 	if is_instance_valid(grabbed_stretcher):
 		_update_stretcher_camera_orbit()
 	else:

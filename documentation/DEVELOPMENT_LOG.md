@@ -153,3 +153,15 @@
 - Added five generic wheelie bins near roadside sidewalks and the hospital entrance, plus two low, unbranded roadside buildings to break up the empty grass.
 - Props are created once, use shared surface recipes, and are distance-limited; there are no per-frame scripts on them. Roadside buildings and sidewalks have simple collision; small dressing props remain non-blocking.
 - Added QA coverage for the street-detail groups, counts, sidewalk collision sections, distance limits, and absence of real-time lights. Runtime execution and iPad visual/performance validation are pending because Xogot's test/check tools did not return results in this session.
+
+## Milestone 16 finished — doors, shelves, hospital handover, avatar (Claude Code, 2026-11-28)
+
+- Built from ChatGPT's `PLANNING_HOSPITAL_AMBULANCE_AND_AVATAR.md`, with the developer's decisions: unsecured doors drop the stretcher at once; the avatar is built in code; clinical text stays as labeled placeholders.
+- Rear doors (closed and latched / latched open / swinging); LOAD needs them latched open; moving with the stretcher loaded and a door not closed and latched drops the stretcher at once, with a RETRY notice.
+- Shelves with the two bags and KOLE at the start; STOW and TAKE.
+- Wider body, dual rear tires, fictional MORD badge.
+- Hospital: one-time arrival → fade → hospital interior → handover animation → MIST panel (placeholders) → RESTART or MAIN MENU. New last objective "Hand the patient over to hospital staff".
+- Paramedic avatar from boxes, first/third-person VIEW while walking (over the shoulder); carrying and reach work in both.
+- Bugs the new tests caught and fixed: getting out by a button tap could launch the ambulance; an exported property placed before `script =` in three scene files was silently dropped; the fall-out reparent ran inside the physics step.
+- Verified on a computer in Godot 4.7.2: 89/89 QA checks pass; the real arrival → hospital scene change was run separately with screenshots.
+- Runtime validation is pending on iPad: door taps and swinging, STOW/TAKE reach from behind, the fall-out and RETRY, the hospital fade, third-person comfort, and frame rate in the hospital.

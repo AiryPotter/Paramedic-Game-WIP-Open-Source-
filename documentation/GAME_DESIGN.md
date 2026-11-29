@@ -59,9 +59,9 @@ Build assessment interactions, a compact findings display, and a scenario-driven
 
 Add an in-game radio request and clear arrival feedback. Scenario-defined backup can include ACP, CCP, police for violent scenes, and online medical control by radio/phone. Backup acts on its own after arrival; the doctor gives a time of death by phone/radio when the approved scenario requires it. Unneeded backup costs no points but is mentioned in the debrief. Exact timing, actions, and clinical logic come from approved scenario data.
 
-### Milestone 16 — Ambulance loading and hospital handover (early work in progress)
+### Milestone 16 — Ambulance loading and hospital handover (implemented; iPad validation pending)
 
-Add a parked ambulance, an alignment-checked LOAD action, and a short loading animation. Fade to a simple hospital bay and let the player wheel the patient to a bed. Use **MIST** for the touch-friendly verbal handover: Mechanism/Medical complaint, Injuries/Illness, Signs, Treatment. Score accuracy against the scenario and event log. Done so far: the parked ambulance, forgiving LOAD, joystick driving with real vehicle physics, and an early road to a hospital bay; stopping in the bay ends the training mission. Hospital handover awaits approved scenario content.
+Add a parked ambulance, an alignment-checked LOAD action, and a short loading animation. Fade to a simple hospital bay and let the player wheel the patient to a bed. Use **MIST** for the touch-friendly verbal handover: Mechanism/Medical complaint, Injuries/Illness, Signs, Treatment. Score accuracy against the scenario and event log. Done so far: the parked ambulance, forgiving LOAD, joystick driving with real vehicle physics, and an early road to a hospital bay; stopping in the bay ends the training mission. Finished 2026-11-28 (Claude Code, from ChatGPT's plan): rear doors that must be closed and latched before moving (otherwise the stretcher falls out at once, with a RETRY), shelves with the equipment, a wider ambulance with dual rear tires and a fictional MORD badge, a fade into a hospital interior with the handover animation and a MIST panel (placeholders until approved content), and a paramedic avatar with first- and third-person views.
 
 ### Milestone 16b — Street details for the drive (implemented; iPad validation pending)
 

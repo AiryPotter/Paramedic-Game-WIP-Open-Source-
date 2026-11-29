@@ -109,6 +109,14 @@ Groups used to find things: `grabbable_stretcher`, `training_patient`, `ambulanc
 
 ---
 
+## 3b. The paramedic avatar and the walking views
+
+- `ParamedicAvatar` (`scripts/player/paramedic_avatar.gd`) builds the player's paramedic from boxes, in the blocky style of `art/concept/paramedic-player.png`. It is visual only (the Player's capsule does the physics) and on **render layer 2**.
+- **VIEW** (top right, under PAUSE) switches the walking camera between **1ST** and **3RD** person. The player's own camera skips layer 2 in first person, so the avatar never fills the view. Third person, the stretcher view and every other camera draw it.
+- Third person is an over-the-shoulder orbit: 3.6 m behind and 0.55 m right, so the crosshair stays clear. The LOOK pad turns the body and tilts the orbit.
+- `PlayerController.get_hold_transform()` carries items in front of the camera (first person) or in front of the avatar's chest (third person). The interactor's aim ray starts at the camera, but reach is measured from the head, so both views reach the same distance.
+- While driving, VIEW switches the vehicle cameras instead (section 8).
+
 ## 4. A frame, step by step
 
 Godot runs two loops. `_process` runs once per drawn frame. `_physics_process` runs at a fixed 60 Hz, **before** the physics engine moves bodies. After the physics step, `_integrate_forces` runs for bodies that define it.
@@ -249,6 +257,12 @@ The ambulance is generic and unbranded, built from boxes in `scenes/ambulance/am
 - When ready, both INTERACT and PUSH read **LOAD STRETCHER**.
 - The stretcher animates to `CargoPose`, then **leaves the physics world** (`process_mode = DISABLED`) together with the mannequin and any bags stuck to its pad. It is then plain scenery inside the ambulance and moves exactly with it. (A frozen physics body keeps writing its own world position back every step, so it stayed behind when the ambulance drove off: BUG-2026-11-28-001.)
 
+**Rear doors, shelves and cargo security** (Milestone 16):
+- Two `AmbulanceRearDoor` hinges (`scripts/ambulance/ambulance_rear_door.gd`). Each door is **closed and latched**, **latched open** flat against the side, or **swinging** (damped, and pushed by the ambulance's braking and turning). Aim at a door and tap INTERACT: OPEN → LATCH OPEN → CLOSE. Doors start latched open; LOAD needs both latched open.
+- **Cargo security (maintainer decision):** if the ambulance moves faster than 0.3 m/s with the stretcher loaded and either door not closed and latched, the stretcher slides out of the back at once and the mannequin ends up on the road (non-graphic). The ambulance is held still (`_integrate_forces`), the game pauses, and the touch UI shows **RETRY FROM THE AMBULANCE**, which puts everything back and stands the player at the rear doors. Logged as `cargo_fell_out` and `cargo_retry`.
+- **Shelves** on the right wall with three slots. Items with `starts_stowed` (the two bags and KOLE in `main.tscn`) begin there. Aim at the shelves from up to 4.5 m: **TAKE <item>** empty-handed, **STOW <item>** while holding one. Stowed items are children of the ambulance and out of physics, so they ride along exactly.
+- The body is 0.2 m wider (cargo walls at ±1.35 m), each rear wheel carries a second (outer) tire, and the front has a fictional **MORD** badge.
+
 **Driving (any vehicle):**
 - Get in: aim at a vehicle within 4 m and tap **DRIVE AMBULANCE / CAR / TRUCK**. The player sits in the cab (hidden, collisions off) and the vehicle's `DriveCamera` takes over.
 - The **same joystick** that walks drives: up accelerates; pulled back brakes, and held back once stopped (0.35 s) reverses; sideways steers. Steering narrows from 0.55 rad when slow to 0.14 rad at top speed, so the tall body stays stable.
@@ -260,6 +274,13 @@ The ambulance is generic and unbranded, built from boxes in `scenes/ambulance/am
 - **Forward is -Z for every vehicle** (the cab is at -Z), but Godot's vehicle engine force pushes along +Z, so forward driving uses a negative `engine_force`.
 - Engine, brake and parking-brake strength scale with each vehicle's weight, so all three feel alike; the car is quickest.
 - The ambulance's visible body and collision shapes sit 0.3 m up so only the wheels touch the ground; its ramp tilts down to the ground and is hidden while driving. The car and truck were already high enough.
+
+## 8c. The hospital handover (Milestone 16)
+
+- Stopping in the hospital bay with the loaded stretcher records `ambulance_arrived_at_hospital` once. After 2 s ("Mission complete"), `GameState.go_to_hospital()` fades to black (the `ScreenFade` autoload, `scripts/ui/screen_fade.gd`) into `scenes/hospital/hospital_interior.tscn`. Inside the QA runner the scene doesn't change; `DriveWorld.hospital_transition_requests` counts the request instead.
+- `scripts/hospital/hospital_interior.gd` builds a simple treatment bay in code, rolls a staged stretcher (physics off) in beside the bed, and moves the mannequin across (non-graphic).
+- Then the **MIST handover panel**. Each row (Mechanism / medical complaint, Injuries / illness, Signs, Treatment) comes from the scenario's `handover_mist` data. Until approved content exists, every row says "Awaiting approved scenario content." CONTINUE records `handover_completed` (the scenario's last objective), then RESTART TRAINING or MAIN MENU.
+- `GameState.restart_scenario()` now always loads the training lot, so RESTART works from the hospital too.
 
 ## 8b. The drive world: town, road and hospital
 
@@ -324,7 +345,9 @@ The aim ray checks layers 1 and 2 and includes areas. The pad sensor has no laye
 7. **GDScript only.** No C#, no GDExtension. Borrowed add-ons must be pure GDScript with a permissive license (see `claude_suggestions/2026-11-25-open-source-borrowing.md`).
 8. **`claude_suggestions/2026-11-27-suggested-code/` has a `.gdignore`** so Godot does not load the suggestion scripts. Keep it.
 9. **A moved body's new position reaches the physics engine only at the start of the next physics tick**, but collision layer changes apply at once. Getting out of the ambulance therefore switches the player's collisions back on one tick later; otherwise, for one step, the player's body is still in the cab and shoves the ambulance sideways.
-10. **A new `class_name` is only known after Godot rescans the project.** Until then other scripts using it fail with "Identifier not declared". Opening the project in the editor (or Xogot) does the rescan; headless runs on a computer need `--import` first.
+10. **In a `.tscn` file, a script's exported property must come after the node's `script = ...` line.** Godot drops properties set before the script exists. The equipment's `display_name` was silently lost this way.
+11. **Getting out of a vehicle:** collisions come back two physics ticks after the player is moved out of the cab. Sooner, and the physics engine can still see the player in the cab and launch the vehicle; it happened when getting out by a button tap (RETRY).
+12. **A new `class_name` is only known after Godot rescans the project.** Until then other scripts using it fail with "Identifier not declared". Opening the project in the editor (or Xogot) does the rescan; headless runs on a computer need `--import` first.
 
 ---
 
@@ -355,7 +378,7 @@ The aim ray checks layers 1 and 2 and includes areas. The pad sensor has no laye
 
 ## 13. Testing
 
-**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 76 checks (including the whole mission: assess, transfer, raise, load, then drive: joystick to wheels, steering, braking, reverse, cargo riding along, the VIEW cameras, getting out, arriving at the hospital; then driving the car and truck, the town map, and the Milestone 16b street details), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
+**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 89 checks (including the whole mission: assess, transfer, raise, load, then drive: joystick to wheels, steering, braking, reverse, cargo riding along, the VIEW cameras, getting out, arriving at the hospital; then driving the car and truck, the town map, and the Milestone 16b street details; then Milestone 16: equipment on the shelves, STOW and TAKE, the rear doors and the cargo falling out, RETRY, the dual tires and badge, the avatar and third person, and finally the hospital handover with the MIST panel), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
 
 **On a computer, without a window** (used for the November 2026 merges):
 

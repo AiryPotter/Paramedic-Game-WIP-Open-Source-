@@ -199,13 +199,21 @@ func _get_driving_status_text() -> String:
 
 
 func get_view_label() -> String:
-	return "VIEW: %s" % player.driving_vehicle.get_camera_view_label() if is_driving() else "VIEW"
+	if is_driving():
+		return "VIEW: %s" % player.driving_vehicle.get_camera_view_label()
+	return "VIEW: 3RD" if player.third_person else "VIEW: 1ST"
 
 
-## VIEW button while driving: CHASE, CAB, OVERHEAD.
+## VIEW: while driving, CHASE / CAB / OVERHEAD; while walking, first / third person.
 func cycle_vehicle_view() -> void:
 	if is_driving():
 		player.driving_vehicle.cycle_camera_view()
+	else:
+		player.toggle_view()
+
+
+func can_change_view() -> bool:
+	return is_driving() or not is_instance_valid(grabbed_stretcher)
 
 
 func can_change_stretcher_height() -> bool:
@@ -256,7 +264,7 @@ func get_rear_lock_label() -> String:
 func _physics_process(_delta: float) -> void:
 	_refresh_aim_target()
 	if is_instance_valid(held_object):
-		held_object.follow_hold_point(hold_point.global_transform)
+		held_object.follow_hold_point(player.get_hold_transform())
 
 	var request := _pending_request
 	_pending_request = Request.NONE
@@ -298,11 +306,14 @@ func _interact() -> void:
 func _refresh_aim_target() -> void:
 	_aimed_collider = null
 	_aimed_distance = INF
+	# From the camera's center, but reach is measured from the paramedic's head, so third
+	# person (camera behind the avatar) reaches exactly as far as first person.
 	var origin := player_camera.global_position
 	var forward := -player_camera.global_basis.z
+	var head := player.get_head_position()
 	var query := PhysicsRayQueryParameters3D.create(
 		origin,
-		origin + forward * stretcher_interaction_distance,
+		origin + forward * (stretcher_interaction_distance + origin.distance_to(head)),
 		player.collision_mask | PATIENT_AIM_LAYER,
 		[player.get_rid()]
 	)
@@ -312,7 +323,7 @@ func _refresh_aim_target() -> void:
 		return
 	_aimed_collider = hit.get("collider")
 	_aimed_point = hit.get("position")
-	_aimed_distance = origin.distance_to(_aimed_point)
+	_aimed_distance = head.distance_to(_aimed_point)
 
 
 ## An ambulance rear door if the ray hit its aim area within reach.
@@ -349,7 +360,7 @@ func _get_aimed_shelf_item() -> HoldableObject:
 
 func _stow_held_object() -> void:
 	var item := held_object
-	item.release(hold_point.global_transform, Vector3.ZERO)
+	item.release(player.get_hold_transform(), Vector3.ZERO)
 	held_object = null
 	if not _ambulance.stow_item(item):
 		item.linear_velocity = Vector3.ZERO  # no room after all: it just drops
@@ -401,7 +412,7 @@ func _try_pick_up_object() -> void:
 		var item := _ambulance.take_item_near(_aimed_point)
 		if item != null:
 			held_object = item
-			item.pick_up(hold_point.global_transform)
+			item.pick_up(player.get_hold_transform())
 		return
 	var vehicle := _get_aimed_vehicle()
 	if vehicle != null:
@@ -412,7 +423,7 @@ func _try_pick_up_object() -> void:
 	if _aimed_collider is HoldableObject:
 		if _aimed_distance <= bag_interaction_distance:
 			held_object = _aimed_collider as HoldableObject
-			held_object.pick_up(hold_point.global_transform)
+			held_object.pick_up(player.get_hold_transform())
 	elif _aimed_collider is StretcherController:
 		var stretcher := _aimed_collider as StretcherController
 		if _aimed_distance <= stretcher_interaction_distance and stretcher.grab(player):
@@ -458,7 +469,7 @@ func _release_held_object() -> void:
 		held_object = null
 		return
 
-	held_object.release(hold_point.global_transform, player.velocity * DROP_INHERITED_VELOCITY)
+	held_object.release(player.get_hold_transform(), player.velocity * DROP_INHERITED_VELOCITY)
 	held_object = null
 
 
@@ -467,5 +478,5 @@ func _toss_held_object() -> void:
 	forward.y = 0.0
 	forward = forward.normalized()
 	var toss_velocity := (forward + Vector3.UP * TOSS_UPWARD_SHARE).normalized() * maximum_toss_speed
-	held_object.release(hold_point.global_transform, toss_velocity)
+	held_object.release(player.get_hold_transform(), toss_velocity)
 	held_object = null
