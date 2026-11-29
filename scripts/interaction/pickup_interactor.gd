@@ -8,6 +8,8 @@ class_name PickupInteractor
 ##   - Only one request is kept at a time; a newer tap replaces an older one.
 ##   - get_*_label(), get_status_text() and can_*() tell the UI what each button and the
 ##     status panel should say, and whether a button is enabled.
+##   - Aiming at an ambulance rear door offers OPEN / LATCH OPEN / CLOSE; aiming at its
+##     shelves offers TAKE <item>, or STOW <item> while holding one.
 ##   - Aiming at a vehicle offers DRIVE AMBULANCE / CAR / TRUCK; while driving, INTERACT
 ##     gets out once stopped and VIEW changes camera (the joystick drives; see
 ##     DrivableVehicle).
@@ -18,6 +20,7 @@ enum Request { NONE, INTERACT, TOSS, PUSH, CHANGE_HEIGHT }
 @export var bag_interaction_distance: float = 2.8       ## m reach for bags, KOLE and the patient
 @export var stretcher_interaction_distance: float = 5.5 ## m reach for the stretcher (maintainer decision)
 @export var vehicle_interaction_distance: float = 4.0 ## m reach to get into a vehicle
+@export var shelf_interaction_distance: float = 4.5   ## m reach to the ambulance shelves (from the rear)
 @export_range(0.5, 4.0, 0.1) var maximum_toss_speed: float = 2.8
 
 const PATIENT_AIM_LAYER: int = 2           ## the patient's InteractionArea is on layer 2
@@ -33,6 +36,7 @@ var grabbed_stretcher: StretcherController   ## stretcher being operated, or nul
 var _pending_request: Request = Request.NONE
 var _aimed_collider: Object                 ## what the center of the screen points at
 var _aimed_distance: float = INF
+var _aimed_point: Vector3 = Vector3.ZERO     ## where the aim ray hit
 var _training_patient: TrainingPatient
 var _stretcher: StretcherController         ## the scene's stretcher, for patient hints
 var _ambulance: AmbulanceController         ## may be null in scenes without one
@@ -108,6 +112,8 @@ func get_action_label() -> String:
 		var vehicle := player.driving_vehicle
 		return "EXIT %s" % vehicle.display_name if vehicle.can_stop_driving() else "STOP TO EXIT"
 	if is_instance_valid(held_object):
+		if _is_aiming_at_free_shelf():
+			return "STOW %s" % held_object.display_name
 		return "DROP ITEM"
 	if is_instance_valid(grabbed_stretcher):
 		if is_instance_valid(_ambulance):
@@ -124,6 +130,12 @@ func get_action_label() -> String:
 		if not patient.assessment_started:
 			return "ASSESS PATIENT"
 		return patient.get_transfer_hint(_stretcher)
+	var door := _get_aimed_door()
+	if door != null:
+		return door.get_action_label()
+	var shelf_item := _get_aimed_shelf_item()
+	if shelf_item != null:
+		return "TAKE %s" % shelf_item.display_name
 	var aimed_vehicle := _get_aimed_vehicle()
 	if aimed_vehicle != null:
 		return "DRIVE %s" % aimed_vehicle.display_name
@@ -268,7 +280,10 @@ func _interact() -> void:
 	if is_driving():
 		_try_exit_ambulance()
 	elif is_instance_valid(held_object):
-		_release_held_object()
+		if _is_aiming_at_free_shelf():
+			_stow_held_object()
+		else:
+			_release_held_object()
 	elif is_instance_valid(grabbed_stretcher):
 		if _try_load_stretcher():
 			return
@@ -296,7 +311,48 @@ func _refresh_aim_target() -> void:
 	if hit.is_empty():
 		return
 	_aimed_collider = hit.get("collider")
-	_aimed_distance = origin.distance_to(hit.get("position"))
+	_aimed_point = hit.get("position")
+	_aimed_distance = origin.distance_to(_aimed_point)
+
+
+## An ambulance rear door if the ray hit its aim area within reach.
+func _get_aimed_door() -> AmbulanceRearDoor:
+	if is_instance_valid(held_object) or is_instance_valid(grabbed_stretcher):
+		return null
+	var area := _aimed_collider as Area3D
+	if area == null or _aimed_distance > bag_interaction_distance:
+		return null
+	return area.get_parent() as AmbulanceRearDoor
+
+
+## True while aiming at the ambulance shelves, within reach, with a slot free.
+func _is_aiming_at_free_shelf() -> bool:
+	return (
+		is_instance_valid(_ambulance)
+		and _ambulance.is_shelf_aim(_aimed_collider)
+		and _aimed_distance <= shelf_interaction_distance
+		and _ambulance.has_free_shelf_slot()
+		and not _ambulance.is_being_driven()
+	)
+
+
+## The stowed item nearest the aim point, while empty-handed and aiming at the shelves.
+func _get_aimed_shelf_item() -> HoldableObject:
+	if is_instance_valid(held_object) or is_instance_valid(grabbed_stretcher):
+		return null
+	if not is_instance_valid(_ambulance) or not _ambulance.is_shelf_aim(_aimed_collider):
+		return null
+	if _aimed_distance > shelf_interaction_distance or _ambulance.is_being_driven():
+		return null
+	return _ambulance.get_stowed_item_near(_aimed_point)
+
+
+func _stow_held_object() -> void:
+	var item := held_object
+	item.release(hold_point.global_transform, Vector3.ZERO)
+	held_object = null
+	if not _ambulance.stow_item(item):
+		item.linear_velocity = Vector3.ZERO  # no room after all: it just drops
 
 
 ## The vehicle (ambulance, car or truck) if the ray hit it within reach and it can be
@@ -337,6 +393,16 @@ func _try_pick_up_object() -> void:
 		patient.transfer_to_stretcher(_stretcher)
 		return
 
+	var door := _get_aimed_door()
+	if door != null:
+		door.operate()
+		return
+	if _get_aimed_shelf_item() != null:
+		var item := _ambulance.take_item_near(_aimed_point)
+		if item != null:
+			held_object = item
+			item.pick_up(hold_point.global_transform)
+		return
 	var vehicle := _get_aimed_vehicle()
 	if vehicle != null:
 		if vehicle.start_driving(player):

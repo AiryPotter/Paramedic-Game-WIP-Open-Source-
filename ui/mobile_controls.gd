@@ -7,6 +7,8 @@ extends Control
 ##   - Right half: LOOK pad (drag to look)  -> PlayerController.apply_look()
 ##   - Buttons                              -> PickupInteractor.request_*() and toggles
 ##   - PAUSE opens the pause menu (scenes/ui/pause_menu.tscn).
+##   - show_notice() puts up a centered message with one button that works while the game
+##     is paused (used when the stretcher falls out of the ambulance).
 ##   - Every frame, button text, visibility and enabled state are refreshed from the
 ##     PickupInteractor, so the UI always shows what an action would do right now.
 ##   - Where the two pads are drawn, and look sensitivity, come from the player's saved
@@ -38,6 +40,10 @@ var toss_button: Button
 var push_button: Button
 var height_button: Button
 var view_button: Button                  ## while driving: CHASE / CAB / OVERHEAD
+var notice_panel: PanelContainer         ## blocking message with one button, or hidden
+var _notice_label: Label
+var _notice_button: Button
+var _notice_action: Callable
 var front_lock_button: Button
 var rear_lock_button: Button
 var pause_button: Button
@@ -61,6 +67,10 @@ func _ready() -> void:
 	_build_pause_button()
 	pause_menu = PAUSE_MENU_SCENE.instantiate() as Control
 	add_child(pause_menu)
+	_build_notice_panel()
+	var ambulance := get_tree().get_first_node_in_group("ambulance")
+	if ambulance != null and ambulance.has_signal("cargo_incident"):
+		ambulance.connect("cargo_incident", _on_cargo_incident.bind(ambulance))
 	_last_stretcher_grabbed = interactor.is_stretcher_grabbed()
 	resized.connect(_reset_touch_state)
 	queue_redraw()
@@ -164,6 +174,8 @@ func _handle_touch(event: InputEventScreenTouch) -> void:
 
 func _touch_hits_control(touch_position: Vector2) -> bool:
 	if status_panel.get_global_rect().has_point(touch_position):
+		return true
+	if notice_panel.visible and notice_panel.get_global_rect().has_point(touch_position):
 		return true
 	for button in [interaction_button, toss_button, front_lock_button, rear_lock_button, push_button, height_button, view_button]:
 		if button.visible and button.get_global_rect().has_point(touch_position):
@@ -361,6 +373,71 @@ func _build_pause_button() -> void:
 	pause_button.add_theme_font_size_override("font_size", 16)
 	pause_button.pressed.connect(_on_pause_pressed)
 	add_child(pause_button)
+
+
+# ======================================================================================
+# Blocking notice (works while paused)
+# ======================================================================================
+
+func _build_notice_panel() -> void:
+	notice_panel = PanelContainer.new()
+	notice_panel.name = "NoticePanel"
+	notice_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	notice_panel.visible = false
+	notice_panel.anchor_left = 0.5
+	notice_panel.anchor_right = 0.5
+	notice_panel.anchor_top = 0.5
+	notice_panel.anchor_bottom = 0.5
+	notice_panel.offset_left = -300.0
+	notice_panel.offset_right = 300.0
+	notice_panel.offset_top = -130.0
+	notice_panel.offset_bottom = 130.0
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.2, 0.06, 0.05, 0.96)
+	style.border_color = Color(1.0, 0.62, 0.5, 0.95)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(14)
+	style.content_margin_left = 24.0
+	style.content_margin_right = 24.0
+	style.content_margin_top = 18.0
+	style.content_margin_bottom = 18.0
+	notice_panel.add_theme_stylebox_override("panel", style)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 16)
+	notice_panel.add_child(column)
+	_notice_label = Label.new()
+	_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_notice_label.add_theme_font_size_override("font_size", 18)
+	column.add_child(_notice_label)
+	_notice_button = Button.new()
+	_notice_button.name = "NoticeButton"
+	_notice_button.custom_minimum_size = Vector2(0.0, 64.0)
+	_notice_button.focus_mode = Control.FOCUS_NONE
+	_notice_button.add_theme_font_size_override("font_size", 18)
+	_notice_button.pressed.connect(_on_notice_button_pressed)
+	column.add_child(_notice_button)
+	add_child(notice_panel)
+
+
+func show_notice(text: String, button_text: String, action: Callable) -> void:
+	_notice_label.text = text
+	_notice_button.text = button_text
+	_notice_action = action
+	notice_panel.visible = true
+	_reset_touch_state()
+
+
+func _on_notice_button_pressed() -> void:
+	notice_panel.visible = false
+	if _notice_action.is_valid():
+		_notice_action.call()
+
+
+func _on_cargo_incident(message: String, ambulance: Node) -> void:
+	show_notice("STRETCHER FELL OUT
+
+" + message, "RETRY FROM THE AMBULANCE", Callable(ambulance, "retry_after_cargo_fall"))
 
 
 func _on_pause_pressed() -> void:

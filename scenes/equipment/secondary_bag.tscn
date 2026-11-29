@@ -30,6 +30,7 @@ roughness = 0.4
 mass = 1.8
 pad_resting_height = 0.38
 script = ExtResource("1_holdable")
+display_name = "TEAL BAG"
 
 [node name="BagBody" type="MeshInstance3D" parent="."]
 mesh = SubResource("BoxMesh_bag")

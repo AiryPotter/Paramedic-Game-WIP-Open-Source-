@@ -46,7 +46,7 @@ var _stretcher_camera_pitch: float = STRETCHER_CAMERA_DEFAULT_PITCH
 var _stretcher_facing_yaw_offset: float = 0.0
 var _walking_collision_layer: int = 1            ## restored when getting out of the ambulance
 var _walking_collision_mask: int = 1
-var _restore_collision_next_tick: bool = false   ## see exit_driving_mode()
+var _collision_restore_ticks: int = 0            ## see exit_driving_mode()
 
 
 func _ready() -> void:
@@ -171,10 +171,12 @@ func exit_driving_mode(exit_transform: Transform3D) -> void:
 	look_movement_input = Vector2.ZERO
 	velocity = Vector3.ZERO
 	global_transform = exit_transform
-	# Collisions come back next physics tick. Godot passes the new position to the physics
-	# engine only at the start of the next tick; switched on now, the body would still be
-	# in the cab for one step and shove the ambulance sideways.
-	_restore_collision_next_tick = true
+	# Collisions come back only after two physics ticks at the new spot. Godot passes a
+	# moved body's position to the physics engine later than collision changes; switched
+	# on too soon, the body is still in the cab for a step and shoves the vehicle away
+	# (getting out by a button tap, as RETRY does, launched the ambulance).
+	force_update_transform()
+	_collision_restore_ticks = 2
 	$BodyMesh.visible = true
 	player_camera.rotation = Vector3.ZERO
 	player_camera.make_current()
@@ -235,10 +237,11 @@ func _on_camera_transition_finished() -> void:
 # ======================================================================================
 
 func _physics_process(delta: float) -> void:
-	if _restore_collision_next_tick:
-		_restore_collision_next_tick = false
-		collision_layer = _walking_collision_layer
-		collision_mask = _walking_collision_mask
+	if _collision_restore_ticks > 0:
+		_collision_restore_ticks -= 1
+		if _collision_restore_ticks == 0:
+			collision_layer = _walking_collision_layer
+			collision_mask = _walking_collision_mask
 	if is_instance_valid(driving_vehicle):
 		# Ride in the cab and pass the joystick on. No move_and_slide: collisions are off.
 		global_position = driving_vehicle.get_driver_seat_position()

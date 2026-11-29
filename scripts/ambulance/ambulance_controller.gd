@@ -13,18 +13,49 @@ class_name AmbulanceController
 ##     rides along exactly while the ambulance drives.
 ##   - The visible body sits 0.3 m up, under "Body"; the ramp slopes to the ground and is
 ##     stowed while driving.
+##
+## REAR DOORS AND CARGO SECURITY (Milestone 16)
+##   - Two AmbulanceRearDoor hinges under Body. LOAD needs both latched open.
+##   - Maintainer decision: if the ambulance moves with the stretcher loaded and either door
+##     not closed and latched, the stretcher falls out AT ONCE: it slides out the back, the
+##     mannequin ends up on the road (non-graphic), the game pauses and the touch UI offers
+##     RETRY FROM THE AMBULANCE (retry_after_cargo_fall). Logged as "cargo_fell_out".
+##
+## SHELVES (Milestone 16)
+##   - Three shelf slots on the right wall. Items with starts_stowed begin there. STOW and
+##     TAKE (PickupInteractor) put a held item on a free slot or take one off. Stowed items
+##     are out of physics and ride exactly with the ambulance.
 ## See documentation/ARCHITECTURE.md, section 8.
 
 const LOAD_ALIGNMENT_ANGLE: float = 0.35         ## rad; stretcher pointing at the rear
+const CARGO_FALL_SPEED: float = 0.3              ## m/s; "at once" = as soon as it really moves
+const CARGO_FALL_TIME: float = 0.9               ## s for the slide out of the back
+const REAR_STANDING_LOCAL: Vector3 = Vector3(0.6, 0.05, 4.4)   ## behind the ramp, for RETRY
+
+signal cargo_incident(message: String)           ## the touch UI shows it with a RETRY button
 
 @onready var _cargo_pose: Marker3D = $CargoPose
 @onready var _load_zone: Area3D = $LoadZone
 @onready var _loading_ramp: Node3D = $Body/LoadingRamp
+@onready var _doors: Array[AmbulanceRearDoor] = [$Body/RearDoorLeft as AmbulanceRearDoor, $Body/RearDoorRight as AmbulanceRearDoor]
+@onready var _shelf_slots: Array[Marker3D] = [$ShelfSlotLow1 as Marker3D, $ShelfSlotLow2 as Marker3D, $ShelfSlotHigh1 as Marker3D]
+@onready var _shelf_aim: Area3D = $ShelfAim
 
 var arrived_at_hospital: bool = false            ## set by the drive world's hospital bay
 
 var _is_loading: bool = false
 var _loaded_stretcher: StretcherController
+var cargo_incident_active: bool = false          ## the stretcher has fallen out; waiting for RETRY
+var _slot_items: Array = [null, null, null]      ## HoldableObject on each shelf slot, or null
+var _previous_speed: float = 0.0
+var _fallen_patient: Node3D
+var _fallen_patient_local: Transform3D           ## its place on the deck, for RETRY
+
+
+func _ready() -> void:
+	super._ready()
+	if not Engine.is_editor_hint():
+		call_deferred("_stow_starting_equipment")
 
 
 # ======================================================================================
@@ -44,6 +75,8 @@ func get_loading_hint(stretcher: StretcherController) -> String:
 		return "STRETCHER ALREADY LOADED"
 	if is_being_driven() or not is_stopped():
 		return "STOP THE AMBULANCE BEFORE LOADING"
+	if not are_rear_doors_latched_open():
+		return "LATCH BOTH REAR DOORS OPEN FIRST"
 	var patient := get_tree().get_first_node_in_group("training_patient")
 	if not is_instance_valid(patient) or not bool(patient.get("is_loaded")):
 		return "SECURE THE MANNEQUIN ON THE STRETCHER FIRST"
@@ -126,9 +159,205 @@ func _on_driving_stopped() -> void:
 	_loading_ramp.visible = true
 
 
+## While the stretcher is out on the road, the ambulance stays exactly where it is.
+## Velocity must be changed here: set anywhere else, the physics step overwrites it.
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	if cargo_incident_active:
+		state.linear_velocity = Vector3.ZERO
+		state.angular_velocity = Vector3.ZERO
+
+
 func get_drive_hint() -> String:
+	if has_loaded_stretcher() and not are_rear_doors_secured():
+		return "REAR DOORS NOT CLOSED AND LATCHED: the stretcher will fall out if you move."
 	if arrived_at_hospital:
 		return "Mission complete. Tap EXIT AMBULANCE."
 	if not has_loaded_stretcher():
 		return "The stretcher is not loaded yet. Drive back to the training lot."
 	return "Follow the road north to the hospital bay and stop inside the yellow box."
+
+
+# ======================================================================================
+# Rear doors and cargo security
+# ======================================================================================
+
+func get_rear_doors() -> Array[AmbulanceRearDoor]:
+	return _doors
+
+
+func are_rear_doors_secured() -> bool:
+	for door in _doors:
+		if not door.is_secured_for_transport():
+			return false
+	return true
+
+
+func are_rear_doors_latched_open() -> bool:
+	for door in _doors:
+		if not door.is_latched_open():
+			return false
+	return true
+
+
+func _physics_process(delta: float) -> void:
+	if Engine.is_editor_hint():
+		return
+	if cargo_incident_active:
+		# Stopped where it is until the student taps RETRY.
+		engine_force = 0.0
+		brake = parking_brake
+		return
+	super._physics_process(delta)
+	var speed := forward_speed()
+	var forward_acceleration := (speed - _previous_speed) / maxf(delta, 0.0001)
+	_previous_speed = speed
+	for door in _doors:
+		door.apply_vehicle_motion(forward_acceleration, angular_velocity.y, delta)
+	if has_loaded_stretcher() and absf(speed) > CARGO_FALL_SPEED and not are_rear_doors_secured():
+		cargo_incident_active = true
+		call_deferred("_drop_cargo")  # reparents the mannequin: never inside the physics step
+
+
+
+## The stretcher slides out of the back and the mannequin ends up on the road. The
+## ambulance stops; RETRY (retry_after_cargo_fall) puts everything back.
+func _drop_cargo() -> void:
+	cargo_incident_active = true  # also stops the ambulance in _integrate_forces
+	var open_doors: Array[String] = []
+	for door in _doors:
+		if not door.is_secured_for_transport():
+			open_doors.append(door.door_label)
+	GameState.record_event("cargo_fell_out", {"unsecured_doors": open_doors})
+	var stretcher := _loaded_stretcher
+	_fallen_patient = stretcher.get_node("DeckAssembly").get_node_or_null("TrainingPatient") as Node3D
+	var fall := create_tween().set_parallel(true)
+	fall.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var ground_behind := to_global(Vector3(0.0, 0.0, 5.4))
+	ground_behind.y = 0.0
+	fall.tween_property(stretcher, "position", to_local(ground_behind), CARGO_FALL_TIME)
+	fall.tween_property(stretcher, "rotation", Vector3(0.0, 0.25, 0.3), CARGO_FALL_TIME)
+	if is_instance_valid(_fallen_patient):
+		_fallen_patient_local = _fallen_patient.transform
+		_fallen_patient.reparent(get_parent(), true)
+		var road_spot := to_global(Vector3(1.5, 0.0, 6.2))
+		road_spot.y = 0.0
+		fall.tween_property(_fallen_patient, "global_position", road_spot, CARGO_FALL_TIME)
+	fall.chain().tween_callback(_on_cargo_fall_finished)
+
+
+func _on_cargo_fall_finished() -> void:
+	GameState.set_paused(true)
+	cargo_incident.emit(
+		"The stretcher fell out of the ambulance. Both rear doors must be closed and latched before the ambulance moves."
+	)
+
+
+## RETRY FROM THE AMBULANCE: cargo back in its place, the player at the rear doors.
+func retry_after_cargo_fall() -> void:
+	if not cargo_incident_active:
+		return
+	var stretcher := _loaded_stretcher
+	stretcher.position = _cargo_pose.position
+	stretcher.rotation = _cargo_pose.rotation
+	if is_instance_valid(_fallen_patient):
+		_fallen_patient.reparent(stretcher.get_node("DeckAssembly"), false)
+		_fallen_patient.transform = _fallen_patient_local
+	var player := driver
+	if is_instance_valid(player) and stop_driving():
+		var rear_basis := Basis(Vector3.UP, global_rotation.y)
+		var rear_position := to_global(REAR_STANDING_LOCAL)
+		rear_position.y = global_position.y + REAR_STANDING_LOCAL.y
+		player.call("exit_driving_mode", Transform3D(rear_basis, rear_position))
+	cargo_incident_active = false
+	_previous_speed = 0.0
+	GameState.record_event("cargo_retry")
+	GameState.set_paused(false)
+
+
+# ======================================================================================
+# Shelves
+# ======================================================================================
+
+func _stow_starting_equipment() -> void:
+	for node in get_tree().get_nodes_in_group("pickupable"):
+		var item := node as HoldableObject
+		if item != null and item.starts_stowed and not item.is_stowed:
+			stow_item(item)
+
+
+func is_shelf_aim(collider: Object) -> bool:
+	return collider == _shelf_aim
+
+
+func has_free_shelf_slot() -> bool:
+	return _slot_items.has(null)
+
+
+func get_stowed_items() -> Array[HoldableObject]:
+	var items: Array[HoldableObject] = []
+	for item in _slot_items:
+		if is_instance_valid(item):
+			items.append(item)
+	return items
+
+
+## Puts an item on a free slot (the KOLE prefers the upper shelf). False if full.
+func stow_item(item: HoldableObject) -> bool:
+	if item == null or item.is_stowed or not has_free_shelf_slot():
+		return false
+	var slot_index := _slot_items.find(null)
+	if item is Defibrillator and _slot_items[2] == null:
+		slot_index = 2
+	var slot := _shelf_slots[slot_index]
+	# Lengthways along the shelf, sitting on it.
+	var local_transform := Transform3D(Basis(Vector3.UP, PI * 0.5), slot.position + Vector3(0.0, _half_height(item), 0.0))
+	item.stow_on_shelf(self, local_transform)
+	_slot_items[slot_index] = item
+	GameState.record_event("equipment_stowed", {"item": item.display_name})
+	return true
+
+
+## Takes the stowed item nearest to a point (where the player aims). Null if none.
+func take_item_near(world_point: Vector3) -> HoldableObject:
+	var best_index := -1
+	var best_distance := INF
+	for index in range(_slot_items.size()):
+		var item: HoldableObject = _slot_items[index]
+		if is_instance_valid(item):
+			var distance := item.global_position.distance_to(world_point)
+			if distance < best_distance:
+				best_distance = distance
+				best_index = index
+	if best_index < 0:
+		return null
+	return take_item(_slot_items[best_index])
+
+
+func take_item(item: HoldableObject) -> HoldableObject:
+	var index := _slot_items.find(item)
+	if index < 0:
+		return null
+	_slot_items[index] = null
+	item.take_from_shelf()
+	GameState.record_event("equipment_taken", {"item": item.display_name})
+	return item
+
+
+func get_stowed_item_near(world_point: Vector3) -> HoldableObject:
+	var nearest: HoldableObject = null
+	var best_distance := INF
+	for item in get_stowed_items():
+		var distance := item.global_position.distance_to(world_point)
+		if distance < best_distance:
+			best_distance = distance
+			nearest = item
+	return nearest
+
+
+## Half the height of the item's first box collision shape.
+func _half_height(item: HoldableObject) -> float:
+	for child in item.get_children():
+		var shape := child as CollisionShape3D
+		if shape != null and shape.shape is BoxShape3D:
+			return (shape.shape as BoxShape3D).size.y * 0.5 - shape.position.y
+	return item.pad_resting_height * 0.5

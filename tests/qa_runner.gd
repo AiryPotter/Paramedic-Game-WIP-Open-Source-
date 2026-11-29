@@ -146,6 +146,7 @@ func _run_suite() -> void:
 		return
 
 	_mobile_controls.set_process_input(false)
+	await _test_equipment_starts_on_shelves()
 	_test_camera_and_world()
 	_test_joystick_layout_controls()
 	_test_stretcher_collision_structure()
@@ -157,6 +158,9 @@ func _run_suite() -> void:
 	await _test_push_button()
 	await _test_ambulance_loading()
 	await _test_ambulance_driving()
+	await _test_cargo_security()
+	await _test_shelf_stow_and_take()
+	_test_ambulance_details()
 	await _test_car_and_truck_driving()
 	_test_town_map()
 	_test_street_details()
@@ -169,8 +173,8 @@ func _resolve_main_nodes() -> void:
 	_player = _main.get_node_or_null("Player") as CharacterBody3D
 	_stretcher = _main.get_node_or_null("Stretcher") as RigidBody3D
 	_patient = _main.get_node_or_null("TrainingPatient") as RigidBody3D
-	_bag = _main.get_node_or_null("PrimaryBag") as RigidBody3D
-	_kole = _main.get_node_or_null("KOLEDefibrillator") as RigidBody3D
+	_bag = _main.find_child("PrimaryBag", true, false) as RigidBody3D  # may be on an ambulance shelf
+	_kole = _main.find_child("KOLEDefibrillator", true, false) as RigidBody3D
 	_ambulance = _main.get_node_or_null("Ambulance") as Node3D
 	if is_instance_valid(_player):
 		_interactor = _player.get_node_or_null("Interactor")
@@ -760,6 +764,15 @@ func _test_ambulance_loading() -> void:
 	_stretcher.linear_velocity = Vector3.ZERO
 	_stretcher.angular_velocity = Vector3.ZERO
 	_interactor.set("grabbed_stretcher", _stretcher)
+	var doors: Array = _ambulance.call("get_rear_doors")
+	doors[0].call("close_and_latch", true)
+	var closed_hint := str(_ambulance.call("get_loading_hint", _stretcher))
+	doors[0].call("latch_open", true)
+	_record(
+		"LOAD needs both rear doors latched open",
+		closed_hint == "LATCH BOTH REAR DOORS OPEN FIRST",
+		closed_hint
+	)
 	var load_action := str(_interactor.call("get_action_label"))
 	_record("Aligned raised stretcher offers LOAD", load_action == "LOAD STRETCHER", load_action)
 	var interaction_button := _mobile_controls.get_node_or_null("InteractionButton") as Button
@@ -789,6 +802,8 @@ func _test_ambulance_loading() -> void:
 ## the cargo. Uses synthetic touches on the real UI handler.
 func _test_ambulance_driving() -> void:
 	var ambulance := _ambulance as VehicleBody3D
+	for door in ambulance.call("get_rear_doors"):
+		door.call("close_and_latch", true)
 	# Stand outside the driver's door, facing the cab, and aim at it.
 	var door_spot := ambulance.to_global(Vector3(-3.0, 0.0, -3.4))
 	door_spot.y = 0.05
@@ -891,7 +906,7 @@ func _test_ambulance_driving() -> void:
 	)
 	interaction_button.emit_signal("pressed")
 	var yaw_before_exit := ambulance.global_rotation.y
-	await _wait_physics_frames(3)
+	await _wait_physics_frames(5)  # the exit tick, then two ticks before collisions return
 	var exit_transform: Transform3D = ambulance.call("get_driver_exit_transform")
 	_record(
 		"EXIT puts the player beside the driver's door",
@@ -920,6 +935,131 @@ func _test_ambulance_driving() -> void:
 		"Stopping in the hospital bay completes the mission",
 		arrived and status_label != null and status_label.text.contains("Mission complete"),
 		""
+	)
+
+
+## Milestone 16: the three equipment items begin on the ambulance shelves. The older
+## tests then need them back where they used to start, loose in the lot.
+func _test_equipment_starts_on_shelves() -> void:
+	await get_tree().process_frame
+	var stowed: Array = _ambulance.call("get_stowed_items")
+	_record(
+		"Equipment starts stowed on the ambulance shelves",
+		stowed.size() == 3 and _bag.get("is_stowed") == true and _kole.get_parent() == _ambulance,
+		"%d items on the shelves." % stowed.size()
+	)
+	var start_spots := {"PrimaryBag": Vector3(-1.0, 0.23, 2.7), "SecondaryBag": Vector3(1.0, 0.19, 2.7), "KOLEDefibrillator": Vector3(0.0, 0.16, 2.7)}
+	for item in stowed:
+		_ambulance.call("take_item", item)
+		item.global_transform = Transform3D(Basis(), start_spots.get(str(item.name), Vector3(0.0, 0.3, 3.0)))
+		item.freeze = false
+		item.sleeping = false
+	await _wait_physics_frames(10)
+
+
+## Rear doors: the state cycle, and the stretcher falling out when the ambulance moves
+## with a door not closed and latched; then RETRY puts it all back.
+func _test_cargo_security() -> void:
+	var ambulance := _ambulance as VehicleBody3D
+	var doors: Array = ambulance.call("get_rear_doors")
+	var left: Node3D = doors[0]
+	var labels: Array[String] = [str(left.call("get_action_label"))]
+	left.call("operate")
+	labels.append(str(left.call("get_action_label")))
+	left.call("operate")
+	await _wait_physics_frames(45)
+	labels.append(str(left.call("get_action_label")))
+	left.call("operate")
+	await _wait_physics_frames(45)
+	labels.append(str(left.call("get_action_label")))
+	_record(
+		"Rear door cycles OPEN → LATCH OPEN → CLOSE",
+		labels == ["OPEN LEFT DOOR", "LATCH LEFT DOOR OPEN", "CLOSE LEFT DOOR", "OPEN LEFT DOOR"]
+		and bool(left.call("is_secured_for_transport")),
+		" → ".join(labels)
+	)
+
+	# Leave the left door swinging, then drive off.
+	left.call("unlatch_and_swing")
+	ambulance.set("arrived_at_hospital", false)
+	ambulance.call("start_driving", _player)
+	_player.call("enter_driving_mode", ambulance)
+	await _wait_physics_frames(2)
+	ambulance.call("set_drive_input", Vector2(0.0, -1.0))
+	var fell := false
+	for _frame in range(120):
+		await get_tree().process_frame
+		ambulance.call("set_drive_input", Vector2(0.0, -1.0))
+		if get_tree().paused:
+			fell = true
+			break
+	var notice := _mobile_controls.get_node_or_null("NoticePanel") as Control
+	var fall_events := GameState.get_event_log().filter(func(entry: Dictionary) -> bool: return entry["event"] == "cargo_fell_out")
+	_record(
+		"Moving with a rear door unlatched drops the stretcher at once",
+		fell and notice != null and notice.visible and fall_events.size() == 1
+		and _stretcher.position.distance_to((ambulance.get_node("CargoPose") as Node3D).position) > 2.0,
+		"Logged %d time(s); the game paused with a RETRY notice." % fall_events.size()
+	)
+	var retry_button := _mobile_controls.get_node_or_null("NoticePanel").find_child("NoticeButton", true, false) as Button
+	retry_button.emit_signal("pressed")
+	await _wait_physics_frames(3)
+	var back_in_place := _stretcher.position.distance_to((ambulance.get_node("CargoPose") as Node3D).position) < 0.01
+	_record(
+		"RETRY puts the stretcher and mannequin back; the player stands at the rear doors",
+		not get_tree().paused and back_in_place and _patient.get_parent() == _stretcher.get_node("DeckAssembly")
+		and not bool(_player.call("is_driving")) and not notice.visible,
+		""
+	)
+	for door in doors:
+		door.call("latch_open", true)
+
+
+## STOW and TAKE from behind the ambulance.
+func _test_shelf_stow_and_take() -> void:
+	var ambulance := _ambulance as VehicleBody3D
+	var standing := ambulance.to_global(Vector3(1.0, 0.0, 3.4))
+	standing.y = 0.05
+	_player.global_position = standing
+	_player.velocity = Vector3.ZERO
+	_player.rotation = Vector3(0.0, ambulance.global_rotation.y, 0.0)
+	_camera.rotation = Vector3.ZERO
+	_bag.freeze = false
+	_bag.call("unstick_from_surface")
+	_interactor.set("held_object", _bag)
+	_bag.call("pick_up", (_player.get_node("Camera3D/HoldPoint") as Node3D).global_transform)
+	await _wait_physics_frames(3)
+	await get_tree().process_frame
+	var stow_label := str(_interactor.call("get_action_label"))
+	_interactor.call("request_interaction")
+	await _wait_physics_frames(3)
+	var stowed: bool = bool(_bag.get("is_stowed")) and _bag.get_parent() == ambulance
+	await get_tree().process_frame
+	var take_label := str(_interactor.call("get_action_label"))
+	_interactor.call("request_interaction")
+	await _wait_physics_frames(3)
+	var taken: bool = not bool(_bag.get("is_stowed")) and _interactor.get("held_object") == _bag
+	_record(
+		"STOW and TAKE on the ambulance shelves",
+		stow_label == "STOW RED BAG" and stowed and take_label.begins_with("TAKE ") and taken,
+		"%s → %s" % [stow_label, take_label]
+	)
+	_interactor.call("request_interaction")  # drop it again
+	await _wait_physics_frames(3)
+
+
+func _test_ambulance_details() -> void:
+	var outer_tires := 0
+	for wheel_name in ["WheelLeftRear", "WheelRightRear"]:
+		if _ambulance.get_node_or_null("%s/TireOuter" % wheel_name) != null:
+			outer_tires += 1
+	var badge := _ambulance.get_node_or_null("Body/MordBadge") as Label3D
+	var roof := _ambulance.get_node_or_null("Body/CargoRoof") as MeshInstance3D
+	var width := (roof.mesh as BoxMesh).size.x if roof != null else 0.0
+	_record(
+		"Ambulance has dual rear tires, the MORD badge and the wider body",
+		outer_tires == 2 and badge != null and badge.text == "MORD" and width > 2.8,
+		"%d outer rear tires; body %.2f m wide." % [outer_tires, width]
 	)
 
 

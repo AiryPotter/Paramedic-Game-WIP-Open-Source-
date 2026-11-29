@@ -147,14 +147,17 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, -1.35)
 script = ExtResource("4_pickup_interactor")
 
 [node name="PrimaryBag" parent="." unique_id=2092615659 instance=ExtResource("3_primary_bag")]
+starts_stowed = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.23, 2.7)
 pad_resting_height = 0.3
 
 [node name="SecondaryBag" parent="." unique_id=1276071056 instance=ExtResource("5_secondary_bag")]
+starts_stowed = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.19, 2.7)
 pad_resting_height = 0.3
 
 [node name="KOLEDefibrillator" parent="." unique_id=751403149 instance=ExtResource("7_defibrillator")]
+starts_stowed = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.16, 2.7)
 
 [node name="Stretcher" parent="." unique_id=314406897 instance=ExtResource("6_stretcher")]
