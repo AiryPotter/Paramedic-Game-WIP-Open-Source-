@@ -49,6 +49,8 @@ const STOPPED_SPEED: float = 0.5                 ## m/s; below this counts as st
 const EXIT_SPEED: float = 0.8                    ## m/s; may get out below this
 const INPUT_DEADZONE: float = 0.05
 const COAST_BRAKE_SHARE: float = 0.05            ## stick centered: gentle engine braking
+const COLLISION_SPEED_LOSS: float = 2.0          ## m/s lost in one tick = a collision (braking loses ~0.15)
+const COLLISION_COOLDOWN: float = 1.5            ## s; one crash is logged once
 const CHASE_LOOK_AHEAD: float = 3.0              ## m in front of the center, looked at
 const CHASE_FOLLOW_RATE: float = 5.0             ## higher = stiffer follow
 const CHASE_PITCH_MIN: float = -0.3              ## rad, orbit limits for the LOOK pad
@@ -70,6 +72,8 @@ var _reverse_hold: float = 0.0
 var _look_yaw: float = 0.0                       ## LOOK-pad offset for the current view
 var _look_pitch: float = 0.0
 var _chase_initialized: bool = false
+var _collision_previous_speed: float = 0.0
+var _collision_cooldown: float = 0.0
 
 
 func _ready() -> void:
@@ -205,6 +209,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var speed := forward_speed()
+	_check_collision(speed, delta)
 	var throttle := -_drive_input.y   # joystick up = positive
 	var steer_input := -_drive_input.x  # joystick right turns right (negative steering)
 
@@ -245,6 +250,19 @@ func _physics_process(delta: float) -> void:
 		_reverse_hold = 0.0
 		engine_force = 0.0
 		brake = brake_max * COAST_BRAKE_SHARE if absf(speed) > STOPPED_SPEED else parking_brake * 0.5
+
+
+## Debrief (Milestone 17): logs a collision while driving.
+func _check_collision(speed: float, delta: float) -> void:
+	_collision_cooldown = maxf(_collision_cooldown - delta, 0.0)
+	var speed_lost := absf(_collision_previous_speed) - absf(speed)
+	if speed_lost > COLLISION_SPEED_LOSS and _collision_cooldown <= 0.0:
+		_collision_cooldown = COLLISION_COOLDOWN
+		GameState.record_event("vehicle_collision", {
+			"vehicle": display_name,
+			"speed_kmh": roundi(absf(_collision_previous_speed) * 3.6),
+		})
+	_collision_previous_speed = speed
 
 
 # ======================================================================================

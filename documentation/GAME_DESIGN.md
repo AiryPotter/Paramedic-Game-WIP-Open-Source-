@@ -74,7 +74,7 @@ The road and hospital (`scripts/world/drive_world.gd`) now have the first low-co
 - Optional later: parked cars along the road, trees, a second route.
 - Keep the generic, unbranded look; no real hospital or service names.
 
-### Milestone 17 — Scenario, scoring, and debrief
+### Milestone 17 — Scenario, scoring, and debrief (debrief implemented; scenario content pending)
 
 Build one complete scenario from approved content. Score the event log for scene safety, assessment, appropriate actions and timing, backup requests, stretcher handling, and handover. Explain each score with a short reason. Maintainer decision (2026-11-28): no student names or IDs and nothing saved; the debrief is for the current session only. Until protocols are approved, score only non-clinical parts (handling, loading, driving, timing) and label clinical categories as not yet scored.
 

@@ -41,6 +41,8 @@ const SIDE_HANDLE_X: float = 1.0            ## operator spots at each side
 # --- Behavior constants ----------------------------------------------------------------
 const HEIGHT_CHANGE_TIME: float = 0.55              ## s for LOWER or RAISE
 const AMBULANCE_LOAD_TIME: float = 1.1              ## s for the LOAD animation
+const HARD_IMPACT_SPEED_LOSS: float = 1.0           ## m/s lost in one step against a wall or object
+const HARD_IMPACT_COOLDOWN: float = 1.0             ## s; one impact is logged once
 const MAX_SPEED_TO_CHANGE_HEIGHT: float = 0.15      ## m/s; must be nearly stopped
 const MIN_PUSH_ALIGNMENT: float = 0.15              ## with locks, facing must be this much along the length
 const FREE_END_SLIDE_SHARE: float = 0.5             ## both free, from an end: keep half the sideways slide
@@ -84,6 +86,8 @@ var _rear_width_tween: Tween
 var _front_lever_tween: Tween
 var _rear_lever_tween: Tween
 
+var _previous_horizontal_speed: float = 0.0   ## for hard-impact detection (debrief)
+var _impact_cooldown: float = 0.0
 var _height_tween: Tween
 var _height_target_lowered: bool = false
 var _height_starting_offset: float = 0.0
@@ -450,6 +454,7 @@ func _physics_process(delta: float) -> void:
 	if is_being_loaded or is_loaded_in_ambulance:
 		return  # cargo now: the ambulance carries it
 	_bump_cooldown_remaining = maxf(_bump_cooldown_remaining - delta, 0.0)
+	_impact_cooldown = maxf(_impact_cooldown - delta, 0.0)
 	_sync_wheel_colliders()
 	_stick_holdables_to_pad()
 	if not is_instance_valid(operator):
@@ -528,6 +533,7 @@ func _drive_with_locks(desired_local: Vector3, lateral_input: float, delta: floa
 ## Runs inside the physics step. Applies queued bumps, then the wheel rules, so bumps,
 ## pushes and coasting all respect the caster locks.
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	_check_hard_impact(state)
 	if _pending_bump_impulse.length_squared() > 0.0:
 		state.apply_impulse(_pending_bump_impulse, _pending_bump_offset)
 		_pending_bump_impulse = Vector3.ZERO
@@ -649,3 +655,18 @@ func _sync_wheel_colliders() -> void:
 
 func _is_tween_running(tween: Tween) -> bool:
 	return is_instance_valid(tween) and tween.is_running()
+
+
+## Debrief (Milestone 17): a hard impact is a sudden loss of speed while touching
+## something beside the stretcher (not the floor under it). Speeding up (PUSH) never counts.
+func _check_hard_impact(state: PhysicsDirectBodyState3D) -> void:
+	var horizontal_speed := Vector2(state.linear_velocity.x, state.linear_velocity.z).length()
+	var speed_lost := _previous_horizontal_speed - horizontal_speed
+	_previous_horizontal_speed = horizontal_speed
+	if speed_lost < HARD_IMPACT_SPEED_LOSS or _impact_cooldown > 0.0:
+		return
+	for contact_index in range(state.get_contact_count()):
+		if absf(state.get_contact_local_normal(contact_index).y) < 0.5:
+			_impact_cooldown = HARD_IMPACT_COOLDOWN
+			GameState.call_deferred("record_event", "stretcher_hard_impact", {"speed": snappedf(speed_lost + horizontal_speed, 0.1)})
+			return

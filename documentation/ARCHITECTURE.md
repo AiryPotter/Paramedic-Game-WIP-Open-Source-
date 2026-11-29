@@ -282,6 +282,14 @@ The ambulance is generic and unbranded, built from boxes in `scenes/ambulance/am
 - Then the **MIST handover panel**. Each row (Mechanism / medical complaint, Injuries / illness, Signs, Treatment) comes from the scenario's `handover_mist` data. Until approved content exists, every row says "Awaiting approved scenario content." CONTINUE records `handover_completed` (the scenario's last objective), then RESTART TRAINING or MAIN MENU.
 - `GameState.restart_scenario()` now always loads the training lot, so RESTART works from the hospital too.
 
+## 8d. Debrief and scoring (Milestone 17)
+
+- After the handover, `scripts/game/debrief.gd` (`Debrief.build(event_log, scenario)`) turns the session's event log into a score with reasons. The hospital screen shows it with "went well", "to improve" and a timeline. Nothing is saved (maintainer decision: session only, no names).
+- **Scored, non-clinical only**, 20 points each: Equipment care (`kole_screen_cracked`), Stretcher handling (`stretcher_hard_impact`), Loading and security (`cargo_fell_out`), Driving (`vehicle_collision`, `speeding_in_town`), and Time (full marks within 12 minutes, none at 24).
+- **Not scored yet** (listed as awaiting approved protocol content): Scene safety, Patient assessment, Backup requests, Handover accuracy.
+- Penalties and the target time can be tuned per scenario with `scoring_criteria` keys (`kole_crack_penalty`, `stretcher_impact_penalty`, `cargo_fall_penalty`, `vehicle_collision_penalty`, `speeding_penalty`, `target_minutes`, `category_max`).
+- Where the events come from: the KOLE's crack check; the stretcher's `_check_hard_impact()` (a sudden speed loss while touching something beside it; the stretcher scene has contact reporting on for this); `DrivableVehicle._check_collision()` (over 2 m/s lost in one physics tick; braking loses about 0.15); `DriveWorld._check_town_speeding()` (over 32 km/h in the town for 2 s, matching the "30" sign).
+
 ## 8b. The drive world: town, road and hospital
 
 `scripts/world/drive_world.gd` builds everything outside the lot when the scene starts (also in the editor). The layout numbers are at the top of the script.
@@ -378,7 +386,7 @@ The aim ray checks layers 1 and 2 and includes areas. The pad sensor has no laye
 
 ## 13. Testing
 
-**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 89 checks (including the whole mission: assess, transfer, raise, load, then drive: joystick to wheels, steering, braking, reverse, cargo riding along, the VIEW cameras, getting out, arriving at the hospital; then driving the car and truck, the town map, and the Milestone 16b street details; then Milestone 16: equipment on the shelves, STOW and TAKE, the rear doors and the cargo falling out, RETRY, the dual tires and badge, the avatar and third person, and finally the hospital handover with the MIST panel), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
+**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 95 checks (including the whole mission: assess, transfer, raise, load, then drive: joystick to wheels, steering, braking, reverse, cargo riding along, the VIEW cameras, getting out, arriving at the hospital; then driving the car and truck, the town map, and the Milestone 16b street details; then Milestone 16: equipment on the shelves, STOW and TAKE, the rear doors and the cargo falling out, RETRY, the dual tires and badge, the avatar and third person, the hospital handover with the MIST panel; then Milestone 17: the scoring rules, speeding, collision and impact logging, and the debrief screen), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
 
 **On a computer, without a window** (used for the November 2026 merges):
 

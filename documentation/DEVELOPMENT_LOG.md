@@ -165,3 +165,13 @@
 - Bugs the new tests caught and fixed: getting out by a button tap could launch the ambulance; an exported property placed before `script =` in three scene files was silently dropped; the fall-out reparent ran inside the physics step.
 - Verified on a computer in Godot 4.7.2: 89/89 QA checks pass; the real arrival → hospital scene change was run separately with screenshots.
 - Runtime validation is pending on iPad: door taps and swinging, STOW/TAKE reach from behind, the fall-out and RETRY, the hospital fade, third-person comfort, and frame rate in the hospital.
+
+## Milestone 17 — Debrief and scoring (Claude Code, 2026-11-29)
+
+- Developer decisions: session only, no student names or IDs; score only non-clinical parts until approved protocols exist.
+- New `scripts/game/debrief.gd`: five scored categories with reasons, four clinical categories marked "not scored yet", went well / to improve, and a timeline. Weights are tunable per scenario.
+- New events: `kole_screen_cracked`, `stretcher_hard_impact`, `vehicle_collision`, `speeding_in_town`.
+- The hospital's end screen is now the debrief, with RESTART TRAINING and MAIN MENU.
+- Bug found by the new physics test: the stretcher scene had contact reporting off, so it could never see what it hit. Now on.
+- Verified on a computer in Godot 4.7.2: 95/95 QA checks pass.
+- Runtime validation is pending on iPad: reading the debrief on the iPad screen, and whether the impact and speeding thresholds feel fair.

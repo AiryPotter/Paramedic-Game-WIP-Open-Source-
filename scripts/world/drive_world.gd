@@ -47,6 +47,10 @@ const TOWN_WEST_X: float = -36.0
 const TOWN_EAST_X: float = 36.0
 const CONNECTOR_X: float = 14.0
 const SIDEWALK_HEIGHT: float = 0.12                 ## low kerb: wheels and feet roll over it
+const TOWN_SPEED_LIMIT_KMH: float = 30.0            ## matches the 30 sign (Milestone 16b)
+const SPEEDING_TOLERANCE_KMH: float = 2.0
+const SPEEDING_GRACE: float = 2.0                   ## s over the limit before it counts
+const SPEEDING_COOLDOWN: float = 10.0               ## s between logged speeding events
 const SMALL_PROP_RANGE: float = 90.0                ## m; cones and markings stop drawing
 const SIGN_RANGE: float = 140.0
 
@@ -76,8 +80,15 @@ func _ready() -> void:
 # Mission: arrival in the hospital bay
 # ======================================================================================
 
-func _physics_process(_delta: float) -> void:
-	if Engine.is_editor_hint() or _arrival_recorded:
+var _speeding_time: float = 0.0
+var _speeding_cooldown: float = 0.0
+
+
+func _physics_process(delta: float) -> void:
+	if Engine.is_editor_hint():
+		return
+	_check_town_speeding(delta)
+	if _arrival_recorded:
 		return
 	var ambulance := get_tree().get_first_node_in_group("ambulance") as AmbulanceController
 	if ambulance == null or not ambulance.has_loaded_stretcher() or not ambulance.is_stopped():
@@ -101,6 +112,35 @@ func _request_hospital_transition() -> void:
 	if get_tree().current_scene != owner:
 		return
 	get_tree().create_timer(ARRIVAL_PAUSE).timeout.connect(GameState.go_to_hospital)
+
+
+## Debrief (Milestone 17): driving over the town limit for more than a moment.
+func _check_town_speeding(delta: float) -> void:
+	_speeding_cooldown = maxf(_speeding_cooldown - delta, 0.0)
+	var vehicle: DrivableVehicle = null
+	for node in get_tree().get_nodes_in_group("drivable_vehicle"):
+		var candidate := node as DrivableVehicle
+		if candidate != null and candidate.is_being_driven():
+			vehicle = candidate
+	if vehicle == null or not is_in_town(vehicle.global_position):
+		_speeding_time = 0.0
+		return
+	var speed_kmh := absf(vehicle.get_speed_kmh())
+	if speed_kmh <= TOWN_SPEED_LIMIT_KMH + SPEEDING_TOLERANCE_KMH:
+		_speeding_time = 0.0
+		return
+	_speeding_time += delta
+	if _speeding_time >= SPEEDING_GRACE and _speeding_cooldown <= 0.0:
+		_speeding_cooldown = SPEEDING_COOLDOWN
+		GameState.record_event("speeding_in_town", {"vehicle": vehicle.display_name, "speed_kmh": roundi(speed_kmh)})
+
+
+func is_in_town(world_position: Vector3) -> bool:
+	var half := TOWN_STREET_WIDTH * 0.5 + 2.0
+	return (
+		world_position.x >= TOWN_WEST_X - half and world_position.x <= TOWN_EAST_X + half
+		and world_position.z >= TOWN_NORTH_Z - half and world_position.z <= TOWN_SOUTH_Z + half
+	)
 
 
 func is_in_hospital_bay(world_position: Vector3) -> bool:

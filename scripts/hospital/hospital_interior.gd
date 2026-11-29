@@ -10,8 +10,8 @@ class_name HospitalInterior
 ##   3. The MIST handover panel: Mechanism / medical complaint, Injuries / illness, Signs,
 ##      Treatment. Each row comes from the scenario's handover_mist; until approved scenario
 ##      content exists, every row says so plainly. CONTINUE records "handover_completed".
-##   4. Then the end panel (Milestone 17 replaces it with the debrief): RESTART TRAINING or
-##      MAIN MENU.
+##   4. Then the debrief (Milestone 17, scripts/game/debrief.gd): score with reasons,
+##      what went well, what to improve, and the timeline; RESTART TRAINING or MAIN MENU.
 ## The stretcher and mannequin here are staged copies with their physics switched off.
 
 const STRETCHER_SCENE: PackedScene = preload("res://scenes/stretcher/stretcher.tscn")
@@ -160,6 +160,7 @@ func finish_handover() -> void:
 	mist_panel.visible = false
 	GameState.record_event("handover_completed")
 	handover_finished.emit()
+	_fill_debrief(Debrief.build(GameState.get_event_log(), GameState.active_scenario))
 	end_panel.visible = true
 
 
@@ -188,13 +189,49 @@ func _build_ui() -> void:
 	_add_button(column, "ContinueButton", "CONTINUE", finish_handover)
 	mist_panel.visible = false
 
-	end_panel = _make_panel(layer, "EndPanel", Vector2(560.0, 320.0))
+	end_panel = _make_panel(layer, "EndPanel", Vector2(760.0, 700.0))
 	var end_column := end_panel.get_child(0) as VBoxContainer
-	_add_label(end_column, "HANDOVER COMPLETE", 26)
-	_add_label(end_column, "The patient is with hospital staff. Well done.", 18)
+	_add_label(end_column, "DEBRIEF", 26)
+	var scroll := ScrollContainer.new()
+	scroll.name = "DebriefScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	end_column.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.name = "DebriefContent"
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 4)
+	scroll.add_child(content)
 	_add_button(end_column, "RestartButton", "RESTART TRAINING", GameState.restart_scenario)
 	_add_button(end_column, "MenuButton", "MAIN MENU", GameState.return_to_menu)
 	end_panel.visible = false
+
+
+## Fills the debrief from Debrief.build(): nothing is saved (session only).
+func _fill_debrief(debrief: Dictionary) -> void:
+	var content := end_panel.find_child("DebriefContent", true, false) as VBoxContainer
+	for child in content.get_children():
+		child.queue_free()
+	var heading := Color(0.62, 0.86, 1.0)
+	var muted := Color(0.75, 0.8, 0.85)
+	_add_label(content, "Score: %d / %d (non-clinical parts only)" % [debrief["total"], debrief["max_total"]], 22)
+	for category in debrief["categories"]:
+		if category["scored"]:
+			_add_label(content, "%s — %d / %d" % [category["name"], category["score"], category["max"]], 17, heading)
+		else:
+			_add_label(content, "%s — not scored" % category["name"], 17, muted)
+		for reason in category["reasons"]:
+			_add_label(content, reason, 14, muted)
+	_add_label(content, "WENT WELL", 18, Color(0.6, 0.95, 0.65))
+	for line in debrief["went_well"]:
+		_add_label(content, line, 14)
+	if not (debrief["to_improve"] as Array).is_empty():
+		_add_label(content, "TO IMPROVE", 18, Color(1.0, 0.75, 0.5))
+		for line in debrief["to_improve"]:
+			_add_label(content, line, 14)
+	_add_label(content, "TIMELINE", 18, heading)
+	for line in debrief["timeline"]:
+		_add_label(content, line, 14, muted)
 
 
 func _make_panel(layer: CanvasLayer, panel_name: String, panel_size: Vector2) -> PanelContainer:

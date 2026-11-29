@@ -165,10 +165,13 @@ func _run_suite() -> void:
 	await _test_car_and_truck_driving()
 	_test_town_map()
 	_test_street_details()
+	await _test_speeding_and_collision_logged()
+	_test_debrief_scoring()
 	# The hospital interior is its own scene: unload the training lot first (keep last).
 	_main.queue_free()
 	_main = null
 	await get_tree().process_frame
+	await _test_stretcher_impact_logged()
 	await _test_hospital_handover()
 
 	_results.append("MANUAL: Real multitouch, app-switch recovery, visual feel, and Xogot-level black-screen behavior still need an iPad check.")
@@ -1110,6 +1113,16 @@ func _test_hospital_handover() -> void:
 		and end_panel.find_child("MenuButton", true, false) != null,
 		""
 	)
+	var debrief_text := ""
+	for label in end_panel.find_children("*", "Label", true, false):
+		debrief_text += (label as Label).text + "\n"
+	_record(
+		"Debrief screen: score, categories, not-scored clinical parts, timeline",
+		debrief_text.contains("Score:") and debrief_text.contains("Stretcher handling")
+		and debrief_text.contains("Patient assessment — not scored") and debrief_text.contains("TIMELINE")
+		and debrief_text.contains("Handover to hospital staff"),
+		""
+	)
 	hospital.queue_free()
 	await get_tree().process_frame
 
@@ -1175,6 +1188,122 @@ func _test_avatar_and_third_person() -> void:
 	view_button.emit_signal("pressed")
 	await _wait_for_property_bool(_player, "_camera_transitioning", false, MAX_TRANSITION_FRAMES)
 	await get_tree().process_frame
+
+
+## Milestone 17: the scoring rules, on made-up event logs (no physics needed).
+func _test_debrief_scoring() -> void:
+	var clean: Array = [
+		{"event": "scenario_started", "time_seconds": 0.0},
+		{"event": "patient_assessed", "time_seconds": 30.0},
+		{"event": "stretcher_loaded_into_ambulance", "time_seconds": 200.0},
+		{"event": "ambulance_arrived_at_hospital", "time_seconds": 300.0},
+		{"event": "handover_completed", "time_seconds": 330.0},
+	]
+	var clean_result := Debrief.build(clean, null)
+	var not_scored := 0
+	for category in clean_result["categories"]:
+		if not category["scored"]:
+			not_scored += 1
+	_record(
+		"Debrief: a clean run scores full marks; clinical parts are not scored",
+		clean_result["total"] == clean_result["max_total"] and clean_result["max_total"] == 100
+		and not_scored == 4 and (clean_result["to_improve"] as Array).is_empty(),
+		"%d / %d" % [clean_result["total"], clean_result["max_total"]]
+	)
+	var messy: Array = clean.duplicate()
+	for event_name in ["kole_screen_cracked", "stretcher_hard_impact", "stretcher_hard_impact", "cargo_fell_out", "vehicle_collision", "speeding_in_town"]:
+		messy.append({"event": event_name, "time_seconds": 100.0})
+	messy.append({"event": "handover_completed", "time_seconds": 18.0 * 60.0})
+	var messy_result := Debrief.build(messy, null)
+	var scores := {}
+	for category in messy_result["categories"]:
+		scores[category["name"]] = category["score"]
+	var expected := {"Equipment care": 10, "Stretcher handling": 12, "Loading and security": 5, "Driving": 12, "Time": 10}
+	var matches := true
+	for name in expected:
+		matches = matches and int(scores.get(name, -1)) == int(expected[name])
+	_record(
+		"Debrief: mistakes lose the right points, each with a reason",
+		matches and messy_result["total"] == 49 and (messy_result["to_improve"] as Array).size() == 6,
+		"%d / 100; %s" % [messy_result["total"], str(scores)]
+	)
+
+
+## Milestone 17: speeding in town and a collision are logged for the debrief.
+func _test_speeding_and_collision_logged() -> void:
+	var car := _main.get_node("TrainingCar") as VehicleBody3D
+	var before_speeding := _count_events("speeding_in_town")
+	car.global_transform = Transform3D(Basis(), Vector3(-36.0, 0.05, 24.0))  # West Street, facing north
+	car.linear_velocity = Vector3.ZERO
+	car.call("start_driving", _player)
+	_player.call("enter_driving_mode", car)
+	for _frame in range(420):
+		car.call("set_drive_input", Vector2(0.0, -1.0))
+		await get_tree().physics_frame
+		if _count_events("speeding_in_town") > before_speeding:
+			break
+	car.call("set_drive_input", Vector2(0.0, 1.0))
+	await _wait_for_method_bool(car, "is_stopped", true, 300)
+	car.call("set_drive_input", Vector2.ZERO)
+	_record(
+		"Over 30 km/h in town is logged for the debrief",
+		_count_events("speeding_in_town") > before_speeding,
+		""
+	)
+	# A crash is a big speed loss in one tick: feed the detector directly.
+	var before_crash := _count_events("vehicle_collision")
+	car.call("_check_collision", 12.0, 1.0 / 60.0)
+	car.call("_check_collision", 0.5, 1.0 / 60.0)
+	_record("A collision while driving is logged", _count_events("vehicle_collision") == before_crash + 1, "")
+	await _wait_for_method_bool(car, "can_stop_driving", true, 300)
+	if car.call("stop_driving"):
+		_player.call("exit_driving_mode", car.call("get_driver_exit_transform"))
+	await _wait_physics_frames(3)
+
+
+## Milestone 17: a stretcher rolled into a wall logs a hard impact (real physics, in a
+## small test world); a PUSH-style speed-up does not.
+func _test_stretcher_impact_logged() -> void:
+	var world := Node3D.new()
+	add_child(world)
+	var ground := StaticBody3D.new()
+	world.add_child(ground)
+	var ground_shape := CollisionShape3D.new()
+	var ground_box := BoxShape3D.new()
+	ground_box.size = Vector3(20.0, 0.2, 20.0)
+	ground_shape.shape = ground_box
+	ground_shape.position = Vector3(0.0, -0.1, 0.0)
+	ground.add_child(ground_shape)
+	var wall := StaticBody3D.new()
+	world.add_child(wall)
+	var wall_shape := CollisionShape3D.new()
+	var wall_box := BoxShape3D.new()
+	wall_box.size = Vector3(6.0, 2.0, 0.3)
+	wall_shape.shape = wall_box
+	wall_shape.position = Vector3(0.0, 1.0, -2.0)  # close: rolling resistance slows it fast
+	wall.add_child(wall_shape)
+	var stretcher := (load("res://scenes/stretcher/stretcher.tscn") as PackedScene).instantiate() as RigidBody3D
+	world.add_child(stretcher)
+	await _wait_physics_frames(20)
+	var before := _count_events("stretcher_hard_impact")
+	stretcher.linear_velocity = Vector3(0.0, 0.0, -3.0)  # speeding up: must not count
+	await _wait_physics_frames(3)
+	var after_push := _count_events("stretcher_hard_impact")
+	for _frame in range(120):
+		await get_tree().physics_frame
+		if _count_events("stretcher_hard_impact") > before:
+			break
+	_record(
+		"A stretcher rolled into a wall logs one hard impact (a push does not)",
+		after_push == before and _count_events("stretcher_hard_impact") == before + 1,
+		""
+	)
+	world.queue_free()
+	await get_tree().process_frame
+
+
+func _count_events(event_name: String) -> int:
+	return GameState.get_event_log().filter(func(entry: Dictionary) -> bool: return entry["event"] == event_name).size()
 
 
 ## The parked car and truck use the same vehicle code as the ambulance.

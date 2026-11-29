@@ -56,6 +56,8 @@ roughness = 0.82
 [node name="Stretcher" type="RigidBody3D" groups=["grabbable_stretcher"]]
 mass = 26.0
 physics_material_override = SubResource("PhysicsMaterial_stretcher")
+contact_monitor = true
+max_contacts_reported = 8
 linear_damp = 1.2
 angular_damp = 5.0
 axis_lock_angular_x = true

@@ -32,6 +32,7 @@ A paramedic video game designed to prepare students for the logistical challenge
 - Four bystanders.
 - Rear doors that must be closed and latched before the ambulance moves, shelves for the equipment, and a hospital handover with a MIST report screen (placeholder text until approved content is supplied).
 - A paramedic avatar, with first- and third-person views while walking.
+- A debrief after the handover: a score for the non-clinical parts (equipment care, stretcher handling, loading and security, driving, time), each with reasons, plus what went well, what to improve, and a timeline. Nothing is saved.
 - A sunlit training lot: sky, soft shadows, painted parking bays and a loading box behind the ambulance, with glossy paint, glass, metal, rubber and fabric surfaces.
 - An on-device test runner (`tests/qa_runner.tscn`).
 
