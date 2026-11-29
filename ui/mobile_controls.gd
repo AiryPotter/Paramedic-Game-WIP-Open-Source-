@@ -40,6 +40,9 @@ var toss_button: Button
 var push_button: Button
 var height_button: Button
 var view_button: Button                  ## while driving: CHASE / CAB / OVERHEAD
+var tips: TutorialTips                   ## first-time tips (setting), or null
+var caption_label: Label                 ## sound captions (setting), under the status panel
+var _caption_time_left: float = 0.0
 var notice_panel: PanelContainer         ## blocking message with one button, or hidden
 var _notice_label: Label
 var _notice_button: Button
@@ -68,6 +71,10 @@ func _ready() -> void:
 	pause_menu = PAUSE_MENU_SCENE.instantiate() as Control
 	add_child(pause_menu)
 	_build_notice_panel()
+	_build_caption_label()
+	AudioManager.caption_requested.connect(show_caption)
+	if GameState.show_tips:
+		show_tips_from_start()
 	var ambulance := get_tree().get_first_node_in_group("ambulance")
 	if ambulance != null and ambulance.has_signal("cargo_incident"):
 		ambulance.connect("cargo_incident", _on_cargo_incident.bind(ambulance))
@@ -77,7 +84,10 @@ func _ready() -> void:
 
 
 ## Refreshes every button from the interactor's current state.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _caption_time_left > 0.0:
+		_caption_time_left -= delta
+		caption_label.visible = _caption_time_left > 0.0
 	var action_label := interactor.get_action_label()
 	if interaction_button.text != action_label:
 		interaction_button.text = action_label
@@ -130,6 +140,8 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	_reset_touch_state()
+	if AudioManager.caption_requested.is_connected(show_caption):
+		AudioManager.caption_requested.disconnect(show_caption)
 	if GameState.settings_changed.is_connected(_on_settings_changed):
 		GameState.settings_changed.disconnect(_on_settings_changed)
 
@@ -176,6 +188,8 @@ func _touch_hits_control(touch_position: Vector2) -> bool:
 	if status_panel.get_global_rect().has_point(touch_position):
 		return true
 	if notice_panel.visible and notice_panel.get_global_rect().has_point(touch_position):
+		return true
+	if tips != null and tips.visible and tips.get_global_rect().has_point(touch_position):
 		return true
 	for button in [interaction_button, toss_button, front_lock_button, rear_lock_button, push_button, height_button, view_button]:
 		if button.visible and button.get_global_rect().has_point(touch_position):
@@ -311,6 +325,7 @@ func _make_button(
 	style.border_color = colors[1]
 	button.add_theme_stylebox_override("normal", style)
 	button.pressed.connect(on_pressed)
+	button.pressed.connect(func() -> void: AudioManager.play("click"))
 	add_child(button)
 	return button
 
@@ -439,6 +454,40 @@ func _build_notice_panel() -> void:
 	_notice_button.pressed.connect(_on_notice_button_pressed)
 	column.add_child(_notice_button)
 	add_child(notice_panel)
+
+
+## Creates the tips panel if needed and shows the first tip.
+func show_tips_from_start() -> void:
+	if tips == null:
+		tips = TutorialTips.new()
+		add_child(tips)
+		tips.setup(player)
+	else:
+		tips.start()
+
+
+func _build_caption_label() -> void:
+	caption_label = Label.new()
+	caption_label.name = "CaptionLabel"
+	caption_label.visible = false
+	caption_label.anchor_left = 0.25
+	caption_label.anchor_right = 0.75
+	caption_label.offset_top = 166.0
+	caption_label.offset_bottom = 200.0
+	caption_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption_label.add_theme_font_size_override("font_size", 18)
+	caption_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.7))
+	caption_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0))
+	caption_label.add_theme_constant_override("outline_size", 6)
+	caption_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(caption_label)
+
+
+## A sound caption for 2.5 s (only sent when the Sound captions setting is on).
+func show_caption(text: String) -> void:
+	caption_label.text = text
+	caption_label.visible = true
+	_caption_time_left = 2.5
 
 
 func show_notice(text: String, button_text: String, action: Callable) -> void:

@@ -55,6 +55,10 @@ var _fallen_patient_local: Transform3D           ## its place on the deck, for R
 func _ready() -> void:
 	super._ready()
 	if not Engine.is_editor_hint():
+		# Fewer draw calls: the fixed body boxes and shelves become one mesh per material.
+		# The ramp (hidden while driving) and the roof (measured by QA) stay separate.
+		MeshMerger.merge_children($Body as Node3D, ["LoadingRamp", "CargoRoof"])
+		MeshMerger.merge_children($Body/Shelves as Node3D)
 		call_deferred("_stow_starting_equipment")
 
 
@@ -228,6 +232,7 @@ func _drop_cargo() -> void:
 		if not door.is_secured_for_transport():
 			open_doors.append(door.door_label)
 	GameState.record_event("cargo_fell_out", {"unsecured_doors": open_doors})
+	AudioManager.play("thud", "[stretcher falls out]")
 	var stretcher := _loaded_stretcher
 	_fallen_patient = stretcher.get_node("DeckAssembly").get_node_or_null("TrainingPatient") as Node3D
 	var fall := create_tween().set_parallel(true)

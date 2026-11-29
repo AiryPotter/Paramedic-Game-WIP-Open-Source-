@@ -19,6 +19,7 @@ const SUSPENSION_SAG: float = 0.04       ## how far the springs settle under the
 func _ready() -> void:
 	_set_driving_values()
 	_build_vehicle()
+	MeshMerger.merge_children(self)  # body boxes only; the wheels stay separate and turn
 	super._ready()
 
 

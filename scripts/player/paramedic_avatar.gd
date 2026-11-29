@@ -63,6 +63,7 @@ func _ready() -> void:
 	_box(Vector3(0.27, 0.08, 0.27), Vector3(0.0, 1.82, 0.01), SurfaceMaterials.fabric(HAIR))
 	_box(Vector3(0.27, 0.18, 0.06), Vector3(0.0, 1.73, 0.12), SurfaceMaterials.fabric(HAIR))
 	_box(Vector3(0.26, 0.06, 0.02), Vector3(0.0, 1.7, -0.13), SurfaceMaterials.glass())
+	MeshMerger.merge_children(self)  # 31 boxes → one mesh per material
 
 
 func _box(box_size: Vector3, box_position: Vector3, material: Material) -> void:

@@ -78,7 +78,7 @@ The road and hospital (`scripts/world/drive_world.gd`) now have the first low-co
 
 Build one complete scenario from approved content. Score the event log for scene safety, assessment, appropriate actions and timing, backup requests, stretcher handling, and handover. Explain each score with a short reason. Maintainer decision (2026-11-28): no student names or IDs and nothing saved; the debrief is for the current session only. Until protocols are approved, score only non-clinical parts (handling, loading, driving, timing) and label clinical categories as not yet scored.
 
-### Milestone 18 — Polish and demo build
+### Milestone 18 — Polish and demo build (implemented; iPad performance testing and student playtests pending)
 
 Add licensed/CC0 audio and visuals, a short control tutorial, subtitles and adjustable text size, and performance testing on the target iPad. Complete third-party notices before adding borrowed assets or code. Playtest with a small number of students. The first demo runs on the maintainer's iPad in Xogot; make it launch cleanly to a main menu and hide debug tools. TestFlight distribution can come later.
 

@@ -83,6 +83,7 @@ func _build_settings() -> void:
 	_volume_slider.value_changed.connect(_on_volume_changed)
 	_look_slider.drag_ended.connect(_on_settings_drag_ended)
 	_volume_slider.drag_ended.connect(_on_settings_drag_ended)
+	_add_accessibility_buttons(_settings_box)
 	_add_button(_settings_box, "CUSTOMIZE TOUCH CONTROLS", _open_control_layout)
 	_add_button(_settings_box, "BACK", func(): _show_settings(false))
 
@@ -180,10 +181,36 @@ func _add_title(parent: VBoxContainer, title: String) -> void:
 	parent.add_child(label)
 
 
-func _add_button(parent: VBoxContainer, title: String, callback: Callable) -> void:
+func _add_button(parent: VBoxContainer, title: String, callback: Callable) -> Button:
 	var button := Button.new()
 	button.text = title
 	button.custom_minimum_size = Vector2(300.0, 54.0)
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(callback)
+	button.pressed.connect(func() -> void: AudioManager.play("click"))
 	parent.add_child(button)
+	return button
+
+## Milestone 18: text size, first-time tips and sound captions. Each button shows its
+## current setting and changes it when tapped (saved at once).
+func _add_accessibility_buttons(parent: VBoxContainer) -> void:
+	var text_button := _add_button(parent, GameState.get_text_size_label(), func() -> void: pass)
+	text_button.pressed.connect(func() -> void:
+		GameState.cycle_text_size()
+		text_button.text = GameState.get_text_size_label())
+	var tips_button := _add_button(parent, _tips_label(), func() -> void: pass)
+	tips_button.pressed.connect(func() -> void:
+		GameState.toggle_tips()
+		tips_button.text = _tips_label())
+	var captions_button := _add_button(parent, _captions_label(), func() -> void: pass)
+	captions_button.pressed.connect(func() -> void:
+		GameState.toggle_captions()
+		captions_button.text = _captions_label())
+
+
+func _tips_label() -> String:
+	return "TIPS: ON" if GameState.show_tips else "TIPS: OFF"
+
+
+func _captions_label() -> String:
+	return "SOUND CAPTIONS: ON" if GameState.captions_enabled else "SOUND CAPTIONS: OFF"

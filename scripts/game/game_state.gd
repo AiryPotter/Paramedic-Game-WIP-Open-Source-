@@ -22,6 +22,12 @@ var look_sensitivity: float = 0.003
 var master_volume: float = 1.0
 var move_joystick_position: Vector2 = DEFAULT_MOVE_JOYSTICK_POSITION
 var look_joystick_position: Vector2 = DEFAULT_LOOK_JOYSTICK_POSITION
+## Milestone 18 accessibility settings (saved with the others).
+var text_size_index: int = 0                     ## 0 normal, 1 large, 2 extra large
+var show_tips: bool = true                       ## first-time tips; off after they finish or SKIP
+var captions_enabled: bool = false               ## short captions for sound cues
+const TEXT_SIZE_NAMES: Array[String] = ["NORMAL", "LARGE", "EXTRA LARGE"]
+const TEXT_SIZE_SCALES: Array[float] = [1.0, 1.15, 1.3]
 var _session_started_at_msec: int = 0
 
 
@@ -111,13 +117,42 @@ func save_settings() -> void:
 	config.set_value("controls", "move_joystick_position", move_joystick_position)
 	config.set_value("controls", "look_joystick_position", look_joystick_position)
 	config.set_value("audio", "master_volume", master_volume)
+	config.set_value("accessibility", "text_size_index", text_size_index)
+	config.set_value("accessibility", "show_tips", show_tips)
+	config.set_value("accessibility", "captions_enabled", captions_enabled)
 	config.save(SETTINGS_PATH)
 	apply_settings()
 
 
 func apply_settings() -> void:
 	_apply_audio_settings()
+	_apply_text_size()
 	settings_changed.emit()
+
+
+## Larger text scales all on-screen controls and panels together (the 3D view is not
+## affected), so layouts keep their proportions.
+func _apply_text_size() -> void:
+	get_tree().root.content_scale_factor = TEXT_SIZE_SCALES[clampi(text_size_index, 0, TEXT_SIZE_SCALES.size() - 1)]
+
+
+func get_text_size_label() -> String:
+	return "TEXT SIZE: %s" % TEXT_SIZE_NAMES[clampi(text_size_index, 0, TEXT_SIZE_NAMES.size() - 1)]
+
+
+func cycle_text_size() -> void:
+	text_size_index = (text_size_index + 1) % TEXT_SIZE_NAMES.size()
+	save_settings()
+
+
+func toggle_tips() -> void:
+	show_tips = not show_tips
+	save_settings()
+
+
+func toggle_captions() -> void:
+	captions_enabled = not captions_enabled
+	save_settings()
 
 
 func _load_settings() -> void:
@@ -125,6 +160,9 @@ func _load_settings() -> void:
 	if config.load(SETTINGS_PATH) == OK:
 		look_sensitivity = clampf(float(config.get_value("controls", "look_sensitivity", look_sensitivity)), 0.0005, 0.02)
 		master_volume = clampf(float(config.get_value("audio", "master_volume", master_volume)), 0.0, 1.0)
+		text_size_index = clampi(int(config.get_value("accessibility", "text_size_index", text_size_index)), 0, TEXT_SIZE_NAMES.size() - 1)
+		show_tips = bool(config.get_value("accessibility", "show_tips", show_tips))
+		captions_enabled = bool(config.get_value("accessibility", "captions_enabled", captions_enabled))
 		var saved_move_position: Variant = config.get_value(
 			"controls", "move_joystick_position", DEFAULT_MOVE_JOYSTICK_POSITION
 		)
@@ -141,6 +179,7 @@ func _load_settings() -> void:
 				look_joystick_position = DEFAULT_LOOK_JOYSTICK_POSITION
 	_clamp_joystick_positions()
 	_apply_audio_settings()
+	_apply_text_size()
 
 
 func _clamp_joystick_positions() -> void:

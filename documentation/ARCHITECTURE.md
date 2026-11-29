@@ -282,6 +282,16 @@ The ambulance is generic and unbranded, built from boxes in `scenes/ambulance/am
 - Then the **MIST handover panel**. Each row (Mechanism / medical complaint, Injuries / illness, Signs, Treatment) comes from the scenario's `handover_mist` data. Until approved content exists, every row says "Awaiting approved scenario content." CONTINUE records `handover_completed` (the scenario's last objective), then RESTART TRAINING or MAIN MENU.
 - `GameState.restart_scenario()` now always loads the training lot, so RESTART works from the hospital too.
 
+## 8e. Sound, tips, accessibility and performance (Milestone 18)
+
+- **`AudioManager` autoload** (`scripts/game/audio_manager.gd`) generates every sound at startup (no audio files): click, latch, crack, thud, a looping engine hum and a looping siren. `play(name, caption)`, `set_engine(on, speed_share)`, `set_siren(on)`. Volume follows the Master volume setting.
+- **Captions:** with SOUND CAPTIONS on, sound cues show a short line under the status panel ("[door latch]", "[crash]").
+- **Text size** (NORMAL / LARGE / EXTRA LARGE) scales the whole UI with the root window's `content_scale_factor` (1.0 / 1.15 / 1.3), so layouts keep their proportions; the 3D view is unaffected.
+- **First-time tips** (`scripts/ui/tutorial_tips.gd`): eight steps, each advancing when the student does it. SKIP TIPS, or finishing them, turns the TIPS setting off; turn it back on to see them again.
+- All three settings are in both settings screens (main menu and pause) and saved with the others in `user://settings.cfg`.
+- **Mesh merging** (`scripts/visual/mesh_merger.gd`): the car, truck, bystanders, avatar and the ambulance's fixed body and shelves are combined into one mesh per material when they are built. Moving parts (wheels, doors), named parts other code uses (ambulance ramp and roof) and distance-limited props are left alone. Measured on a computer, draw calls fell 13 to 27% depending on the view (the busiest view, looking across the lot along the connector, from 632 to 461).
+- `THIRD_PARTY_NOTICES.md`: no third-party assets or code are used.
+
 ## 8d. Debrief and scoring (Milestone 17)
 
 - After the handover, `scripts/game/debrief.gd` (`Debrief.build(event_log, scenario)`) turns the session's event log into a score with reasons. The hospital screen shows it with "went well", "to improve" and a timeline. Nothing is saved (maintainer decision: session only, no names).
@@ -386,7 +396,7 @@ The aim ray checks layers 1 and 2 and includes areas. The pad sensor has no laye
 
 ## 13. Testing
 
-**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 95 checks (including the whole mission: assess, transfer, raise, load, then drive: joystick to wheels, steering, braking, reverse, cargo riding along, the VIEW cameras, getting out, arriving at the hospital; then driving the car and truck, the town map, and the Milestone 16b street details; then Milestone 16: equipment on the shelves, STOW and TAKE, the rear doors and the cargo falling out, RETRY, the dual tires and badge, the avatar and third person, the hospital handover with the MIST panel; then Milestone 17: the scoring rules, speeding, collision and impact logging, and the debrief screen), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
+**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 100 checks (including the whole mission: assess, transfer, raise, load, then drive: joystick to wheels, steering, braking, reverse, cargo riding along, the VIEW cameras, getting out, arriving at the hospital; then driving the car and truck, the town map, and the Milestone 16b street details; then Milestone 16: equipment on the shelves, STOW and TAKE, the rear doors and the cargo falling out, RETRY, the dual tires and badge, the avatar and third person, the hospital handover with the MIST panel; then Milestone 17: the scoring rules, speeding, collision and impact logging, and the debrief screen; then Milestone 18: text size, generated sounds, captions, tips and merged meshes), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
 
 **On a computer, without a window** (used for the November 2026 merges):
 

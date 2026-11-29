@@ -175,3 +175,13 @@
 - Bug found by the new physics test: the stretcher scene had contact reporting off, so it could never see what it hit. Now on.
 - Verified on a computer in Godot 4.7.2: 95/95 QA checks pass.
 - Runtime validation is pending on iPad: reading the debrief on the iPad screen, and whether the impact and speeding thresholds feel fair.
+
+## Milestone 18 — Polish (Claude Code, 2026-11-29)
+
+- Developer decision: sounds are generated in code. New `AudioManager` autoload: click, latch, KOLE crack, thud, engine hum (follows speed), siren (used in Milestone 20).
+- New settings in both settings screens, saved: TEXT SIZE (normal / large / extra large), TIPS, SOUND CAPTIONS.
+- First-time tips (eight steps, each advancing when done; SKIP TIPS).
+- Performance: code-built models and the ambulance body merged into one mesh per material; draw calls down 13 to 27% depending on the view.
+- `THIRD_PARTY_NOTICES.md` added: no third-party assets or code.
+- Verified on a computer in Godot 4.7.2: 100/100 QA checks pass.
+- Runtime validation is pending on iPad: frame rate in the busiest views, the sounds through the iPad speaker, large text on the iPad screen, and a short playtest with students.

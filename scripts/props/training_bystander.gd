@@ -13,6 +13,7 @@ func _ready() -> void:
 	_add_head()
 	_add_arms()
 	_add_legs()
+	MeshMerger.merge_children(self)  # one draw call per material, not one per box
 
 
 func _add_body_collision() -> void:

@@ -167,6 +167,8 @@ func _run_suite() -> void:
 	_test_street_details()
 	await _test_speeding_and_collision_logged()
 	_test_debrief_scoring()
+	await _test_polish_settings_sound_tips()
+	_test_merged_meshes()
 	# The hospital interior is its own scene: unload the training lot first (keep last).
 	_main.queue_free()
 	_main = null
@@ -1132,10 +1134,16 @@ func _test_hospital_handover() -> void:
 func _test_avatar_and_third_person() -> void:
 	var avatar := _player.get_node_or_null("Avatar") as Node3D
 	var first_person_hides := (_camera.cull_mask & ParamedicAvatar.AVATAR_LAYER) == 0
+	var parts_on_layer := 0
+	if avatar != null:
+		for part in avatar.get_children():
+			if part is MeshInstance3D and (part as MeshInstance3D).layers == ParamedicAvatar.AVATAR_LAYER:
+				parts_on_layer += 1
 	_record(
 		"Paramedic avatar built; first person hides it from the player's own camera",
-		avatar != null and avatar.get_child_count() > 20 and avatar.visible and first_person_hides,
-		"%d avatar parts." % (avatar.get_child_count() if avatar != null else 0)
+		avatar != null and parts_on_layer >= 3 and parts_on_layer == avatar.get_child_count()
+		and avatar.visible and first_person_hides,
+		"%d merged avatar meshes, all on the avatar layer." % parts_on_layer
 	)
 
 	# Somewhere open in the lot, facing north (-Z).
@@ -1188,6 +1196,75 @@ func _test_avatar_and_third_person() -> void:
 	view_button.emit_signal("pressed")
 	await _wait_for_property_bool(_player, "_camera_transitioning", false, MAX_TRANSITION_FRAMES)
 	await get_tree().process_frame
+
+
+## Milestone 18: text size, captions and tips settings; generated sounds; tips flow.
+func _test_polish_settings_sound_tips() -> void:
+	var saved_text := GameState.text_size_index
+	var saved_tips := GameState.show_tips
+	var saved_captions := GameState.captions_enabled
+	GameState.text_size_index = 2
+	GameState.captions_enabled = true
+	GameState.save_settings()
+	GameState.text_size_index = 0
+	GameState.call("_load_settings")
+	var scale := get_tree().root.content_scale_factor
+	_record(
+		"Text size setting is saved, reloaded and applied to the whole UI",
+		GameState.text_size_index == 2 and is_equal_approx(scale, 1.3),
+		"Scale %.2f." % scale
+	)
+	var expected_sounds := ["click", "latch", "crack", "thud", "engine", "siren"]
+	var made := 0
+	for sound_name in expected_sounds:
+		var stream := AudioManager.streams.get(sound_name) as AudioStreamWAV
+		if stream != null and stream.data.size() > 1000:
+			made += 1
+	_record("All sounds are generated in code (no audio files)", made == expected_sounds.size(), "%d of %d." % [made, expected_sounds.size()])
+	AudioManager.play("latch", "[door latch]")
+	await get_tree().process_frame
+	var caption := _mobile_controls.get_node_or_null("CaptionLabel") as Label
+	_record(
+		"Sound captions show when the setting is on",
+		caption != null and caption.visible and caption.text == "[door latch]",
+		""
+	)
+
+	# Tips: first tip, then it advances when the player walks; SKIP hides them.
+	_mobile_controls.call("show_tips_from_start")
+	await get_tree().process_frame
+	var tips := _mobile_controls.get_node_or_null("TutorialTips") as Control
+	var first_tip := str((tips.find_child("TipText", true, false) as Label).text) if tips != null else ""
+	_player.global_position += Vector3(3.0, 0.0, 0.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var second_tip := str((tips.find_child("TipText", true, false) as Label).text) if tips != null else ""
+	(tips.find_child("SkipTipsButton", true, false) as Button).emit_signal("pressed")
+	_record(
+		"Tips: first tip, advances when you walk, SKIP hides them",
+		first_tip.begins_with("TIP 1/") and second_tip.begins_with("TIP 2/") and not tips.visible and not GameState.show_tips,
+		""
+	)
+	GameState.text_size_index = saved_text
+	GameState.show_tips = saved_tips
+	GameState.captions_enabled = saved_captions
+	GameState.save_settings()
+
+
+## Milestone 18 performance: code-built models are merged into a few meshes each.
+func _test_merged_meshes() -> void:
+	var report: Array[String] = []
+	var all_small := true
+	for path in ["TrainingCar", "PickupTruck", "BystanderNorthWest", "Player/Avatar"]:
+		var node := _main.get_node_or_null(path)
+		var meshes := 0
+		if node != null:
+			for child in node.get_children():
+				if child is MeshInstance3D:
+					meshes += 1
+		report.append("%s %d" % [path.get_file(), meshes])
+		all_small = all_small and node != null and meshes > 0 and meshes <= 10  # one per material (the avatar has 9)
+	_record("Code-built models merged into one mesh per material", all_small, ", ".join(report))
 
 
 ## Milestone 17: the scoring rules, on made-up event logs (no physics needed).
