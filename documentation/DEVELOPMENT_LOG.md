@@ -145,3 +145,11 @@
 - Town loop from the iPad layout in `drive_world.gd`: four streets around the lot, the yard connector and cross street, junction squares, kerbed sidewalks with a gap for the hospital road, four shops, cones. The lot's kerb paint opens to the east.
 - QA runner: 4 new checks (VIEW cycle, car and truck drivable through the touch path, town built on solid ground). Verified on a computer in Godot 4.7.2: 75/75 pass. An autopilot drove the ambulance round the whole town loop and on to the hospital bay in 68 s; the car and truck covered the connector, cross street, East Street, West Street and South Street. No vehicle got stuck, and body roll stayed under 0.06 rad.
 - Runtime validation is pending on iPad: driving the car and truck, the three camera views, frame rate in town views, and kerbs and sidewalks underfoot and under wheels.
+
+## Milestone 16b — Street details for the drive (2026-11-28)
+
+- Added low kerbed sidewalks along both sides of the north road and east approach, leaving the town crossing open.
+- Added emissive street-lamp meshes along the route and at the corner, plus two traffic signal assemblies and STOP, GIVE WAY, and 30 speed-limit signs. Lamp heads glow through the material/emission setup; no real-time light nodes were added.
+- Added five generic wheelie bins near roadside sidewalks and the hospital entrance, plus two low, unbranded roadside buildings to break up the empty grass.
+- Props are created once, use shared surface recipes, and are distance-limited; there are no per-frame scripts on them. Roadside buildings and sidewalks have simple collision; small dressing props remain non-blocking.
+- Added QA coverage for the street-detail groups, counts, sidewalk collision sections, distance limits, and absence of real-time lights. Runtime execution and iPad visual/performance validation are pending because Xogot's test/check tools did not return results in this session.

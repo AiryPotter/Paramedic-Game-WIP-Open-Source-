@@ -69,6 +69,7 @@ func _ready() -> void:
 	_build_cones()
 	_build_signs()
 	_build_hospital()
+	_build_street_details()
 
 
 # ======================================================================================
@@ -440,6 +441,316 @@ func _build_hospital() -> void:
 	var roof := BoxMesh.new()
 	roof.size = Vector3(14.5, 0.35, (BAY_MAX.y - BAY_MIN.y) + 5.2)
 	_add_mesh(hospital, roof, Vector3(92.5, 5.75, bay_center.y), SurfaceMaterials.paint(Color(0.12, 0.3, 0.55)), 0.0)
+
+
+# ======================================================================================
+# Milestone 16b: low-cost town and hospital road details
+# ======================================================================================
+
+func _build_street_details() -> void:
+	_build_roadside_sidewalks()
+	_build_streetlights()
+	_build_traffic_control()
+	_build_street_bins()
+	_build_roadside_buildings()
+
+
+## Sidewalk strips along the hospital road, with a gap at the town crossing.
+func _build_roadside_sidewalks() -> void:
+	var sidewalks := Node3D.new()
+	sidewalks.name = "RoadsideSidewalks"
+	add_child(sidewalks)
+	var collision := _static_body(sidewalks)
+	collision.name = "SidewalkCollision"
+	var material := SurfaceMaterials.concrete(Color(0.6, 0.6, 0.57))
+	var sidewalk_width := 1.6
+	var north_road_x := ROAD_WIDTH * 0.5 + sidewalk_width * 0.5 + 0.35
+	var north_segments := [[NORTH_ROAD_START_Z, TOWN_NORTH_Z + TOWN_STREET_WIDTH * 0.5], [TOWN_NORTH_Z - TOWN_STREET_WIDTH * 0.5, CORNER_CENTER.y + ROAD_WIDTH * 0.5]]
+	for side in [-1.0, 1.0]:
+		for segment in north_segments:
+			var z_start: float = segment[0]
+			var z_end: float = segment[1]
+			var length := absf(z_end - z_start)
+			var center_z := (z_start + z_end) * 0.5
+			_add_sidewalk(
+				sidewalks,
+				collision,
+				Vector3(sidewalk_width, 0.0, length),
+				Vector3(side * north_road_x, 0.0, center_z),
+				material
+			)
+
+	# Continue both verges beside the east road, stopping before the hospital forecourt.
+	var east_length := EAST_ROAD_END_X - ROAD_WIDTH * 0.5
+	for side in [-1.0, 1.0]:
+		_add_sidewalk(
+			sidewalks,
+			collision,
+			Vector3(east_length, 0.0, sidewalk_width),
+			Vector3((ROAD_WIDTH * 0.5 + EAST_ROAD_END_X) * 0.5, 0.0, CORNER_CENTER.y + side * (ROAD_WIDTH * 0.5 + sidewalk_width * 0.5 + 0.35)),
+			material
+		)
+
+
+## Emissive lamp meshes only: no Light3D nodes or per-frame scripts.
+func _build_streetlights() -> void:
+	var lights := Node3D.new()
+	lights.name = "StreetLights"
+	add_child(lights)
+	var pole_mesh := CylinderMesh.new()
+	pole_mesh.top_radius = 0.055
+	pole_mesh.bottom_radius = 0.085
+	pole_mesh.height = 5.2
+	pole_mesh.radial_segments = 8
+	var arm_mesh := BoxMesh.new()
+	arm_mesh.size = Vector3(1.35, 0.1, 0.1)
+	var head_mesh := BoxMesh.new()
+	head_mesh.size = Vector3(0.55, 0.16, 0.32)
+	var pole_material := SurfaceMaterials.metal(Color(0.28, 0.31, 0.32))
+	var arm_material := SurfaceMaterials.metal(Color(0.34, 0.36, 0.36))
+	var lamp_material := SurfaceMaterials.lamp(Color(1.0, 0.82, 0.48), 0.3)
+
+	# Alternate sides so the poles stay clear of the road and loading route.
+	var north_zs := [-18.0, -40.0, -56.0, -72.0]
+	for index in range(north_zs.size()):
+		var side := -1.0 if index % 2 == 0 else 1.0
+		_add_streetlight(
+			lights,
+			"NorthRoadLight%d" % index,
+			Vector3(side * 5.7, 0.0, north_zs[index]),
+			Vector3(-side, 0.0, 0.0),
+			pole_mesh,
+			arm_mesh,
+			head_mesh,
+			pole_material,
+			arm_material,
+			lamp_material
+		)
+	# One extra lamp marks the bend itself without crowding either signal pole.
+	_add_streetlight(
+		lights,
+		"CornerLight",
+		Vector3(-5.7, 0.0, -101.2),
+		Vector3(0.0, 0.0, 1.0),
+		pole_mesh,
+		arm_mesh,
+		head_mesh,
+		pole_material,
+		arm_material,
+		lamp_material
+	)
+	var east_positions := [[14.0, -90.8], [32.0, -101.2], [50.0, -90.8], [68.0, -101.2]]
+	for index in range(east_positions.size()):
+		var side := -1.0 if index % 2 == 0 else 1.0
+		_add_streetlight(
+			lights,
+			"EastRoadLight%d" % index,
+			Vector3(east_positions[index][0], 0.0, east_positions[index][1]),
+			Vector3(0.0, 0.0, side),
+			pole_mesh,
+			arm_mesh,
+			head_mesh,
+			pole_material,
+			arm_material,
+			lamp_material
+		)
+
+
+func _add_streetlight(
+	parent: Node3D,
+	light_name: String,
+	world_position: Vector3,
+	arm_direction: Vector3,
+	pole_mesh: CylinderMesh,
+	arm_mesh: BoxMesh,
+	head_mesh: BoxMesh,
+	pole_material: Material,
+	arm_material: Material,
+	lamp_material: Material
+) -> void:
+	var light := Node3D.new()
+	light.name = light_name
+	light.position = world_position
+	light.add_to_group("road_street_light")
+	parent.add_child(light)
+	_add_mesh(light, pole_mesh, Vector3(0.0, 2.6, 0.0), pole_material, SIGN_RANGE)
+	var arm_angle := atan2(-arm_direction.z, arm_direction.x)
+	var arm := _add_mesh(
+		light,
+		arm_mesh,
+		arm_direction * 0.62 + Vector3(0.0, 5.0, 0.0),
+		arm_material,
+		SIGN_RANGE
+	)
+	arm.rotation.y = arm_angle
+	_add_mesh(
+		light,
+		head_mesh,
+		arm_direction * 1.28 + Vector3(0.0, 4.9, 0.0),
+		lamp_material,
+		SIGN_RANGE
+	)
+
+
+func _build_traffic_control() -> void:
+	var traffic := Node3D.new()
+	traffic.name = "TrafficControl"
+	add_child(traffic)
+	_add_traffic_signal(traffic, "NorthApproachSignal", Vector3(-5.8, 0.0, -90.6), 0.0)
+	_add_traffic_signal(traffic, "EastApproachSignal", Vector3(8.5, 0.0, -101.4), -PI * 0.5)
+	_add_road_sign(traffic, "NorthStopSign", Vector3(5.8, 0.0, -88.0), "STOP", Color(0.76, 0.08, 0.07), Color.WHITE, 0.0)
+	_add_road_sign(traffic, "NorthSpeedSign", Vector3(-5.8, 0.0, -48.0), "30", Color(0.92, 0.94, 0.94), Color(0.08, 0.14, 0.18), 0.0)
+	_add_road_sign(traffic, "HospitalGiveWaySign", Vector3(47.0, 0.0, -90.7), "GIVE\nWAY", Color(0.92, 0.94, 0.94), Color(0.72, 0.08, 0.06), -PI * 0.5)
+	_add_road_sign(traffic, "EastSpeedSign", Vector3(29.0, 0.0, -101.3), "30", Color(0.92, 0.94, 0.94), Color(0.08, 0.14, 0.18), -PI * 0.5)
+
+
+func _add_traffic_signal(parent: Node3D, signal_name: String, world_position: Vector3, facing_yaw: float) -> void:
+	var signal_root := Node3D.new()
+	signal_root.name = signal_name
+	signal_root.position = world_position
+	signal_root.add_to_group("road_traffic_signal")
+	parent.add_child(signal_root)
+	var pole := CylinderMesh.new()
+	pole.top_radius = 0.055
+	pole.bottom_radius = 0.075
+	pole.height = 4.2
+	pole.radial_segments = 8
+	_add_mesh(signal_root, pole, Vector3(0.0, 2.1, 0.0), SurfaceMaterials.metal(Color(0.25, 0.27, 0.28)), SIGN_RANGE)
+	var housing := Node3D.new()
+	housing.position = Vector3(0.0, 3.72, 0.0)
+	housing.rotation.y = facing_yaw
+	signal_root.add_child(housing)
+	var casing := BoxMesh.new()
+	casing.size = Vector3(0.42, 1.18, 0.3)
+	_add_mesh(housing, casing, Vector3.ZERO, SurfaceMaterials.rubber(Color(0.025, 0.03, 0.035)), SIGN_RANGE)
+	var lens := SphereMesh.new()
+	lens.radius = 0.105
+	lens.height = 0.12
+	lens.radial_segments = 8
+	lens.rings = 4
+	var lens_positions := [Vector3(0.0, 0.34, 0.18), Vector3(0.0, 0.0, 0.18), Vector3(0.0, -0.34, 0.18)]
+	var lens_colors := [Color(0.9, 0.08, 0.06), Color(0.95, 0.52, 0.04), Color(0.12, 0.72, 0.22)]
+	for index in range(lens_positions.size()):
+		_add_mesh(housing, lens, lens_positions[index], SurfaceMaterials.lamp(lens_colors[index], 0.22), SIGN_RANGE)
+
+
+func _add_road_sign(
+	parent: Node3D,
+	sign_name: String,
+	world_position: Vector3,
+	text: String,
+	board_color: Color,
+	text_color: Color,
+	facing_yaw: float
+) -> void:
+	var sign := Node3D.new()
+	sign.name = sign_name
+	sign.position = world_position
+	sign.add_to_group("road_sign")
+	parent.add_child(sign)
+	var post := CylinderMesh.new()
+	post.top_radius = 0.045
+	post.bottom_radius = 0.06
+	post.height = 2.3
+	post.radial_segments = 8
+	_add_mesh(sign, post, Vector3(0.0, 1.15, 0.0), SurfaceMaterials.metal(Color(0.62, 0.64, 0.63)), SIGN_RANGE)
+	var board := BoxMesh.new()
+	board.size = Vector3(1.0, 0.72, 0.1)
+	var board_instance := _add_mesh(sign, board, Vector3(0.0, 2.0, 0.0), SurfaceMaterials.plastic(board_color), SIGN_RANGE)
+	board_instance.rotation.y = facing_yaw
+	var label := _add_label(sign, text, Vector3(0.0, 2.0, 0.065), 32, text_color)
+	label.rotation.y = facing_yaw
+	label.visibility_range_end = SIGN_RANGE
+
+
+func _build_street_bins() -> void:
+	var bins := Node3D.new()
+	bins.name = "StreetBins"
+	add_child(bins)
+	var body_mesh := BoxMesh.new()
+	body_mesh.size = Vector3(0.62, 0.82, 0.62)
+	var lid_mesh := BoxMesh.new()
+	lid_mesh.size = Vector3(0.68, 0.12, 0.7)
+	var wheel_mesh := CylinderMesh.new()
+	wheel_mesh.top_radius = 0.075
+	wheel_mesh.bottom_radius = 0.075
+	wheel_mesh.height = 0.07
+	wheel_mesh.radial_segments = 8
+	var positions := [
+		Vector3(-6.3, 0.0, -42.0),
+		Vector3(6.3, 0.0, -64.0),
+		Vector3(38.0, 0.0, -90.8),
+		Vector3(98.7, 0.0, -102.4),
+		Vector3(98.7, 0.0, -89.6),
+	]
+	var bin_colors := [Color(0.12, 0.38, 0.23), Color(0.13, 0.25, 0.48), Color(0.13, 0.38, 0.25), Color(0.13, 0.38, 0.25), Color(0.13, 0.25, 0.48)]
+	for index in range(positions.size()):
+		var bin := Node3D.new()
+		bin.name = "StreetBin%d" % index
+		bin.position = positions[index]
+		bin.add_to_group("street_bin")
+		bins.add_child(bin)
+		var material := SurfaceMaterials.plastic(bin_colors[index])
+		_add_mesh(bin, body_mesh, Vector3(0.0, 0.48, 0.0), material, SIGN_RANGE)
+		_add_mesh(bin, lid_mesh, Vector3(0.0, 0.95, 0.0), SurfaceMaterials.rubber(Color(0.07, 0.08, 0.08)), SIGN_RANGE)
+		for side in [-1.0, 1.0]:
+			var wheel := _add_mesh(bin, wheel_mesh, Vector3(side * 0.2, 0.12, 0.28), SurfaceMaterials.rubber(), SIGN_RANGE)
+			wheel.rotation.x = PI * 0.5
+
+
+func _build_roadside_buildings() -> void:
+	var buildings := Node3D.new()
+	buildings.name = "RoadsideBuildings"
+	add_child(buildings)
+	_add_roadside_building(
+		buildings,
+		"WestRoadsideBuilding",
+		Vector3(-18.0, 0.0, -53.0),
+		Vector3(12.0, 4.0, 14.0),
+		1.0,
+		Color(0.62, 0.59, 0.51)
+	)
+	_add_roadside_building(
+		buildings,
+		"EastRoadsideBuilding",
+		Vector3(19.0, 0.0, -70.0),
+		Vector3(10.0, 3.8, 12.0),
+		-1.0,
+		Color(0.52, 0.61, 0.62)
+	)
+
+
+func _add_roadside_building(
+	parent: Node3D,
+	building_name: String,
+	ground_center: Vector3,
+	size: Vector3,
+	road_facing_side: float,
+	wall_color: Color
+) -> void:
+	var building := Node3D.new()
+	building.name = building_name
+	building.position = ground_center
+	building.add_to_group("roadside_building")
+	parent.add_child(building)
+	var wall_mesh := BoxMesh.new()
+	wall_mesh.size = size
+	_add_mesh(building, wall_mesh, Vector3(0.0, size.y * 0.5, 0.0), SurfaceMaterials.concrete(wall_color), SIGN_RANGE)
+	var collision := _static_body(building)
+	_add_box_collision(collision, size, Vector3(0.0, size.y * 0.5, 0.0))
+	var roof_mesh := BoxMesh.new()
+	roof_mesh.size = Vector3(size.x + 0.35, 0.2, size.z + 0.35)
+	_add_mesh(building, roof_mesh, Vector3(0.0, size.y + 0.1, 0.0), SurfaceMaterials.rubber(Color(0.22, 0.25, 0.26)), SIGN_RANGE)
+	var window_mesh := BoxMesh.new()
+	window_mesh.size = Vector3(0.08, 1.0, 1.8)
+	for window_z in [-size.z * 0.28, 0.0, size.z * 0.28]:
+		_add_mesh(
+			building,
+			window_mesh,
+			Vector3(road_facing_side * (size.x * 0.5 + 0.045), size.y * 0.58, window_z),
+			SurfaceMaterials.glass(),
+			SIGN_RANGE
+		)
 
 
 # ======================================================================================

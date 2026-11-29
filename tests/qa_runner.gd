@@ -159,6 +159,7 @@ func _run_suite() -> void:
 	await _test_ambulance_driving()
 	await _test_car_and_truck_driving()
 	_test_town_map()
+	_test_street_details()
 
 	_results.append("MANUAL: Real multitouch, app-switch recovery, visual feel, and Xogot-level black-screen behavior still need an iPad check.")
 	await _finish_suite()
@@ -992,6 +993,48 @@ func _test_town_map() -> void:
 		"Town map: street loop, junctions and shops on solid ground",
 		town != null and roads >= 10 and junctions >= 8 and shops == 4 and not ground_hit.is_empty(),
 		"%d road tiles, %d junctions, %d shops." % [roads, junctions, shops]
+	)
+
+
+## Milestone 16b street props are present, distance-limited, and use no real lights.
+func _test_street_details() -> void:
+	var drive_world := _main.get_node_or_null("DriveWorld")
+	var sidewalk_body := _main.get_node_or_null("DriveWorld/RoadsideSidewalks/SidewalkCollision") as StaticBody3D
+	var street_lights := get_tree().get_nodes_in_group("road_street_light")
+	var traffic_signals := get_tree().get_nodes_in_group("road_traffic_signal")
+	var road_signs := get_tree().get_nodes_in_group("road_sign")
+	var bins := get_tree().get_nodes_in_group("street_bin")
+	var roadside_buildings := get_tree().get_nodes_in_group("roadside_building")
+	var sidewalk_shapes := 0
+	if is_instance_valid(sidewalk_body):
+		for child in sidewalk_body.get_children():
+			if child is CollisionShape3D:
+				sidewalk_shapes += 1
+
+	var lamp_ranges_valid := not street_lights.is_empty()
+	for light in street_lights:
+		for visual in light.get_children():
+			if visual is GeometryInstance3D and visual.visibility_range_end <= 0.0:
+				lamp_ranges_valid = false
+
+	var streetlight_root := _main.get_node_or_null("DriveWorld/StreetLights")
+	var actual_lights: Array[Node] = []
+	if streetlight_root != null:
+		actual_lights = streetlight_root.find_children("*", "Light3D", true, false)
+	var lamp_head: MeshInstance3D
+	if not street_lights.is_empty():
+		lamp_head = street_lights[0].get_child(2) as MeshInstance3D
+	var lamp_material: StandardMaterial3D
+	if is_instance_valid(lamp_head):
+		lamp_material = lamp_head.material_override as StandardMaterial3D
+	var lamp_emits: bool = is_instance_valid(lamp_material) and lamp_material.emission_enabled
+	_record(
+		"Hospital route has low-cost street details",
+		drive_world != null and street_lights.size() >= 8 and traffic_signals.size() >= 2
+			and road_signs.size() >= 4 and bins.size() >= 5 and roadside_buildings.size() >= 2
+			and sidewalk_shapes >= 6 and lamp_ranges_valid and lamp_emits and actual_lights.is_empty(),
+		"%d lamps, %d traffic signals, %d signs, %d bins, %d buildings, %d sidewalk sections; %d real lights."
+		% [street_lights.size(), traffic_signals.size(), road_signs.size(), bins.size(), roadside_buildings.size(), sidewalk_shapes, actual_lights.size()]
 	)
 
 

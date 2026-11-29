@@ -63,9 +63,9 @@ Add an in-game radio request and clear arrival feedback. Scenario-defined backup
 
 Add a parked ambulance, an alignment-checked LOAD action, and a short loading animation. Fade to a simple hospital bay and let the player wheel the patient to a bed. Use **MIST** for the touch-friendly verbal handover: Mechanism/Medical complaint, Injuries/Illness, Signs, Treatment. Score accuracy against the scenario and event log. Done so far: the parked ambulance, forgiving LOAD, joystick driving with real vehicle physics, and an early road to a hospital bay; stopping in the bay ends the training mission. Hospital handover awaits approved scenario content.
 
-### Milestone 16b — Street details for the drive
+### Milestone 16b — Street details for the drive (implemented; iPad validation pending)
 
-The road and hospital exist in an early form (`scripts/world/drive_world.gd`). Add the details that make it read as a real street, keeping the iPad load small (everything tiled or distance-limited so only what is in view is drawn, shared materials, no per-frame scripts on props):
+The road and hospital (`scripts/world/drive_world.gd`) now have the first low-cost street-details pass: roadside sidewalks, emissive street lamps, traffic signals and signs, bins, and generic roadside buildings. Props use shared materials and distance limits; there are no real-time lights or per-frame scripts on props. Validate appearance and performance on the target iPad.
 
 - Street lights along the road and at the corner, with lamp heads that glow (no real lights, to keep rendering cheap).
 - Traffic poles: traffic lights at the corner, stop and give-way signs, speed-limit signs.

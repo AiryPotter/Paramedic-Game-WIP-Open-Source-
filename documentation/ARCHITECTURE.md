@@ -272,8 +272,8 @@ The ambulance is generic and unbranded, built from boxes in `scenes/ambulance/am
 
 - **Mission end:** stopping with the loaded stretcher while the ambulance's middle is inside the bay records `ambulance_arrived_at_hospital`, the scenario's last objective.
 - **Only what you look at is drawn:** Godot skips anything outside the camera's view, but per object. So grass and road are 40 m tiles, small props stop drawing beyond 90 to 140 m, and cameras see 320 m (fog hides the edge). Measured on a computer before the town was added: about 300 draw calls looking up the road from the lot, about 150 looking the other way, and 55 to 90 out on the road. With the town: about 210 to 350 in town views, and up to about 450 looking across the lot along the connector. Most of the cost is the many small boxes in the lot's vehicles and people, not the town (merging them is a good later optimization).
+- **Milestone 16b street details** are generated once by `DriveWorld._build_street_details()`: raised roadside sidewalks along the hospital route, emissive street-lamp meshes, two traffic signal assemblies, STOP/GIVE WAY/30 signs, five bins, and two generic roadside buildings. Small props are distance-limited and share `SurfaceMaterials`; lamp heads are emissive meshes only (no real-time `Light3D` nodes), and props have no per-frame scripts. The roadside buildings and sidewalk strips have simple collision; small dressing props stay non-blocking.
 - Cones are light rigid bodies, so the ambulance knocks them over instead of stopping dead. Invisible walls stop anyone leaving the 200 x 200 m grass.
-- Early form. Street details (bins, street lights, traffic poles) are Milestone 16b in `GAME_DESIGN.md`.
 
 ---
 
@@ -355,7 +355,7 @@ The aim ray checks layers 1 and 2 and includes areas. The pad sensor has no laye
 
 ## 13. Testing
 
-**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 75 checks (including the whole mission: assess, transfer, raise, load, then drive: joystick to wheels, steering, braking, reverse, cargo riding along, the VIEW cameras, getting out, arriving at the hospital; then driving the car and truck, and the town being built), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
+**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 76 checks (including the whole mission: assess, transfer, raise, load, then drive: joystick to wheels, steering, braking, reverse, cargo riding along, the VIEW cameras, getting out, arriving at the hospital; then driving the car and truck, the town map, and the Milestone 16b street details), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
 
 **On a computer, without a window** (used for the November 2026 merges):
 
