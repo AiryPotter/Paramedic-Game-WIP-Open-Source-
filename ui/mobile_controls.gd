@@ -27,6 +27,7 @@ const COLORS_TOSS := [Color(0.48, 0.25, 0.06, 0.96), Color(1.0, 0.78, 0.42, 0.95
 const COLORS_PUSH := [Color(0.08, 0.34, 0.32, 0.96), Color(0.65, 0.9, 0.83, 0.95)]
 const COLORS_HEIGHT := [Color(0.28, 0.22, 0.08, 0.96), Color(1.0, 0.84, 0.48, 0.95)]
 const COLORS_LOCK := [Color(0.18, 0.22, 0.24, 0.96), Color(0.78, 0.86, 0.88, 0.95)]
+const COLORS_VIEW := [Color(0.16, 0.2, 0.32, 0.96), Color(0.7, 0.78, 0.98, 0.95)]
 
 var player: PlayerController
 var interactor: PickupInteractor
@@ -36,6 +37,7 @@ var status_label: Label
 var toss_button: Button
 var push_button: Button
 var height_button: Button
+var view_button: Button                  ## while driving: CHASE / CAB / OVERHEAD
 var front_lock_button: Button
 var rear_lock_button: Button
 var pause_button: Button
@@ -85,6 +87,8 @@ func _process(_delta: float) -> void:
 	if driving != _last_driving:
 		_last_driving = driving
 		_reset_touch_state()
+	view_button.visible = driving
+	view_button.text = interactor.get_view_label()
 	front_lock_button.visible = stretcher_grabbed
 	rear_lock_button.visible = stretcher_grabbed
 	front_lock_button.text = interactor.get_front_lock_label()
@@ -161,7 +165,7 @@ func _handle_touch(event: InputEventScreenTouch) -> void:
 func _touch_hits_control(touch_position: Vector2) -> bool:
 	if status_panel.get_global_rect().has_point(touch_position):
 		return true
-	for button in [interaction_button, toss_button, front_lock_button, rear_lock_button, push_button, height_button]:
+	for button in [interaction_button, toss_button, front_lock_button, rear_lock_button, push_button, height_button, view_button]:
 		if button.visible and button.get_global_rect().has_point(touch_position):
 			return true
 	return pause_button.get_global_rect().has_point(touch_position)
@@ -253,6 +257,11 @@ func _build_buttons() -> void:
 	height_button = _make_button(
 		"StretcherHeightButton", "LOWER", "Lower the stretcher for patient loading, or raise it for transport.",
 		220.0, -438.0, 16, 10, COLORS_HEIGHT, false, interactor.request_height_toggle
+	)
+	# Shares TOSS's spot: nobody holds an item while driving.
+	view_button = _make_button(
+		"ViewButton", "VIEW", "Switch the driving camera: chase, cab or overhead.",
+		220.0, -222.0, 16, 10, COLORS_VIEW, false, interactor.cycle_vehicle_view
 	)
 
 

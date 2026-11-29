@@ -8,9 +8,9 @@ class_name PlayerController
 ##   - Walking: first-person camera at head height.
 ##   - Operating the stretcher: the camera eases out to an orbit view behind the player,
 ##     the player stands at the stretcher's handle, and the joystick drives the stretcher.
-##   - Driving the ambulance: the player sits in the cab (hidden, collisions off), the
-##     joystick goes to AmbulanceController.set_drive_input(), the ambulance's chase camera
-##     is used, and the LOOK pad orbits it.
+##   - Driving a vehicle (ambulance, car or truck): the player sits in the cab (hidden,
+##     collisions off), the joystick goes to DrivableVehicle.set_drive_input(), the
+##     vehicle's camera is used, and the LOOK pad moves that camera.
 ## See documentation/ARCHITECTURE.md.
 
 @export var move_speed: float = 4.0            ## m/s walking
@@ -33,7 +33,7 @@ const CAMERA_TRANSITION_TIME: float = 0.65     ## s to ease between walking and 
 var movement_input: Vector2 = Vector2.ZERO       ## left joystick, after the dead zone
 var look_movement_input: Vector2 = Vector2.ZERO  ## right pad when it acts as a stick (unused for now)
 var grabbed_stretcher: StretcherController       ## set while operating the stretcher
-var driving_vehicle: AmbulanceController         ## set while driving the ambulance
+var driving_vehicle: DrivableVehicle             ## set while driving a vehicle
 
 var _camera_tween: Tween
 var _camera_transitioning: bool = false          ## look input is ignored while true
@@ -140,7 +140,7 @@ func exit_stretcher_mode() -> void:
 
 
 # ======================================================================================
-# Driving mode (called by PickupInteractor after AmbulanceController.start_driving())
+# Driving mode (called by PickupInteractor after DrivableVehicle.start_driving())
 # ======================================================================================
 
 func is_driving() -> bool:
@@ -149,7 +149,7 @@ func is_driving() -> bool:
 
 ## Into the cab: hidden, no collisions (so the player can't push the ambulance from
 ## inside), and the ambulance's chase camera takes over.
-func enter_driving_mode(vehicle: AmbulanceController) -> void:
+func enter_driving_mode(vehicle: DrivableVehicle) -> void:
 	driving_vehicle = vehicle
 	movement_input = Vector2.ZERO
 	look_movement_input = Vector2.ZERO

@@ -3,7 +3,7 @@
 A guide to the Paramedic Simulator prototype for someone who can program but has not seen this project. Read this first, then the script you want to change. Every gameplay script also starts with a short summary of its own.
 
 **Engine:** Godot 4.7, Mobile renderer, GDScript only (Xogot on iPad cannot run C# or compiled add-ons).
-**State described:** after the 2026-11-27 combine of `merged-edition` (menus, ambulance, vehicles, bystanders) with the approved fixes and readability cleanup, plus the 2026-11-28 lighting and materials pass, and ambulance driving with the road to the hospital (2026-11-28).
+**State described:** after the 2026-11-27 combine of `merged-edition` (menus, ambulance, vehicles, bystanders) with the approved fixes and readability cleanup, plus the 2026-11-28 lighting and materials pass, ambulance driving with the road to the hospital, and drivable car and truck with the town loop (2026-11-28).
 
 ---
 
@@ -81,14 +81,16 @@ flowchart LR
 Main (Node3D)
 ├── WorldEnvironment, DirectionalLight3D
 ├── TrainingFloor (StaticBody3D, 24 x 24 m, top at y = 0)
-├── DriveWorld (Node3D, DriveWorld)                     grass, road, cones, sign, hospital; built in code
-├── PickupTruck, TrainingCar (TrainingVehicleProp)      obstacles
-├── Ambulance (VehicleBody3D, AmbulanceController,      at (0, 0, -7), cab facing north (-Z),
+├── DriveWorld (Node3D, DriveWorld)                     grass, town loop, road, cones, sign, hospital; built in code
+├── PickupTruck, TrainingCar (VehicleBody3D,            drivable; body and wheels built in code
+│   TrainingVehicleProp → DrivableVehicle)
+├── Ambulance (VehicleBody3D, AmbulanceController      at (0, 0, -7), cab facing north (-Z),
+│   → DrivableVehicle,
 │   group "ambulance")                                  rear ramp facing the player
 │   ├── collision shapes (direct children), Body (the visible boxes, 0.3 m up)
 │   ├── WheelLeftFront ... WheelRightRear (VehicleWheel3D, each with its Tire mesh)
 │   ├── LoadZone (Area3D behind the ramp), CargoPose (Marker3D)
-│   └── ChaseCamera (Camera3D, top_level: follows smoothly, used while driving)
+│   └── DriveCamera (Camera3D, top_level: CHASE / CAB / OVERHEAD while driving)
 ├── Bystander x4 (TrainingBystander)                    around the edge
 ├── Player (CharacterBody3D, PlayerController)          starts at (0, 0, 5)
 │   ├── BodyCollision (capsule, radius 0.35, height 1.8)
@@ -235,9 +237,11 @@ flowchart LR
 
 ---
 
-## 8. The ambulance
+## 8. Vehicles and the ambulance
 
-Generic and unbranded, built from boxes in `scenes/ambulance/ambulance.tscn`. It is a `VehicleBody3D` (`scripts/ambulance/ambulance_controller.gd`): Godot's own vehicle physics with real wheels and suspension.
+All three vehicles (ambulance, car, pickup truck) are `DrivableVehicle`s (`scripts/vehicles/drivable_vehicle.gd`): Godot's own `VehicleBody3D` with real wheels and suspension. The front pair steers and the rear pair drives. The ambulance (`scripts/ambulance/ambulance_controller.gd`) adds stretcher loading. The car and truck (`scripts/props/training_vehicle.gd`) build their boxes and wheels in code, and set their own weight, speed and seat positions.
+
+The ambulance is generic and unbranded, built from boxes in `scenes/ambulance/ambulance.tscn`.
 
 **Loading** (ChatGPT's 2026-11-28 loading fix, merged by Claude Code):
 - `get_loading_hint()` speaks up as soon as any part of the stretcher's body touches `LoadZone`, the box behind the ramp. It explains what is missing: stop the ambulance, secure the mannequin, raise the deck, stop the stretcher, or turn it toward the rear.
@@ -245,21 +249,29 @@ Generic and unbranded, built from boxes in `scenes/ambulance/ambulance.tscn`. It
 - When ready, both INTERACT and PUSH read **LOAD STRETCHER**.
 - The stretcher animates to `CargoPose`, then **leaves the physics world** (`process_mode = DISABLED`) together with the mannequin and any bags stuck to its pad. It is then plain scenery inside the ambulance and moves exactly with it. (A frozen physics body keeps writing its own world position back every step, so it stayed behind when the ambulance drove off: BUG-2026-11-28-001.)
 
-**Driving:**
-- Get in: aim at the ambulance within 4 m and tap **DRIVE AMBULANCE**. The player sits in the cab (hidden, collisions off) and `ChaseCamera` takes over.
+**Driving (any vehicle):**
+- Get in: aim at a vehicle within 4 m and tap **DRIVE AMBULANCE / CAR / TRUCK**. The player sits in the cab (hidden, collisions off) and the vehicle's `DriveCamera` takes over.
 - The **same joystick** that walks drives: up accelerates; pulled back brakes, and held back once stopped (0.35 s) reverses; sideways steers. Steering narrows from 0.55 rad when slow to 0.14 rad at top speed, so the tall body stays stable.
-- `PlayerController._physics_process` passes the joystick to `AmbulanceController.set_drive_input()` every physics tick; the ambulance turns it into `engine_force`, `brake` and `steering`. No on-screen pedals, so nothing depends on buttons that only react to the first finger or only on release.
-- The LOOK pad orbits the chase camera. The status panel shows the speed, REVERSE, and where to go.
-- Get out: **STOP TO EXIT** becomes **EXIT AMBULANCE** below 0.8 m/s. The player appears beside the driver's door, and the parking brake holds the ambulance.
-- **Forward is -Z for this ambulance** (the cab is at -Z), but Godot's vehicle engine force pushes along +Z, so forward driving uses a negative `engine_force`.
-- The visible body and collision shapes sit 0.3 m up so only the wheels touch the ground; the ramp tilts down to the ground and is hidden while driving.
+- `PlayerController._physics_process` passes the joystick to `DrivableVehicle.set_drive_input()` every physics tick; the vehicle turns it into `engine_force`, `brake` and `steering`. No on-screen pedals, so nothing depends on buttons that only react to the first finger or only on release.
+- **VIEW** (where TOSS sits; nobody holds an item while driving) cycles **CHASE** (behind, smoothed, level), **CAB** (the driver's eye, fixed to the body) and **OVERHEAD** (high above, for finding the way). The LOOK pad orbits the chase camera, turns the driver's head in the cab, and turns the overhead view.
+- Windows are opaque (cheap on the iPad), so all vehicle glass is on render layer 11, which the CAB camera skips: from inside, the windows are open.
+- The status panel shows the speed, REVERSE, the vehicle, and where to go (`get_drive_hint()`).
+- Get out: **STOP TO EXIT** becomes **EXIT <NAME>** below 0.8 m/s. The player appears beside the driver's door, and the parking brake holds the vehicle.
+- **Forward is -Z for every vehicle** (the cab is at -Z), but Godot's vehicle engine force pushes along +Z, so forward driving uses a negative `engine_force`.
+- Engine, brake and parking-brake strength scale with each vehicle's weight, so all three feel alike; the car is quickest.
+- The ambulance's visible body and collision shapes sit 0.3 m up so only the wheels touch the ground; its ramp tilts down to the ground and is hidden while driving. The car and truck were already high enough.
 
-## 8b. The drive world and the hospital
+## 8b. The drive world: town, road and hospital
 
-`scripts/world/drive_world.gd` builds everything outside the lot when the scene starts (also in the editor): grass, a road north from the lot that turns east at a coned corner, a HOSPITAL sign, and a hospital with a canopy over a yellow ambulance bay. The layout numbers are at the top of the script.
+`scripts/world/drive_world.gd` builds everything outside the lot when the scene starts (also in the editor). The layout numbers are at the top of the script.
+
+- **Town loop** (the layout ChatGPT designed on the iPad): four 7 m streets around the lot (North z = -28, South z = 28, West x = -36, East x = 36), a 6 m yard connector along the lot's east side (x = 14), a cross street (z = 0) from it to East Street, low kerbed sidewalks around the outside, four shops in the blocks, and cones beside the connector.
+- **Junctions** are plain asphalt squares, so painted lines stop where roads meet.
+- **North road** to the hospital: from the lot through North Street, north to a coned corner, then east past a HOSPITAL sign to a hospital with a canopy over a yellow ambulance bay.
+- The lot's kerb paint is open on its north and east sides, where the roads leave.
 
 - **Mission end:** stopping with the loaded stretcher while the ambulance's middle is inside the bay records `ambulance_arrived_at_hospital`, the scenario's last objective.
-- **Only what you look at is drawn:** Godot skips anything outside the camera's view, but per object. So grass and road are 40 m tiles, small props stop drawing beyond 90 to 140 m, and cameras see 320 m (fog hides the edge). Measured on a computer: about 300 draw calls looking up the road from the lot, about 150 looking the other way, and 55 to 90 out on the road. Most of the cost is the many small boxes in the lot's vehicles and people, not the new world.
+- **Only what you look at is drawn:** Godot skips anything outside the camera's view, but per object. So grass and road are 40 m tiles, small props stop drawing beyond 90 to 140 m, and cameras see 320 m (fog hides the edge). Measured on a computer before the town was added: about 300 draw calls looking up the road from the lot, about 150 looking the other way, and 55 to 90 out on the road. With the town: about 210 to 350 in town views, and up to about 450 looking across the lot along the connector. Most of the cost is the many small boxes in the lot's vehicles and people, not the town (merging them is a good later optimization).
 - Cones are light rigid bodies, so the ambulance knocks them over instead of stopping dead. Invisible walls stop anyone leaving the 200 x 200 m grass.
 - Early form. Street details (bins, street lights, traffic poles) are Milestone 16b in `GAME_DESIGN.md`.
 
@@ -331,18 +343,19 @@ The aim ray checks layers 1 and 2 and includes areas. The pad sensor has no laye
 | Joystick dead zone | 12% | `PlayerController.MOVEMENT_DEADZONE` |
 | Camera transition | 0.65 s | `CAMERA_TRANSITION_TIME` |
 | Default pad positions | MOVE (9%, 67%), LOOK (91%, 67%) of the screen | `GameState.DEFAULT_*_JOYSTICK_POSITION` |
-| Ambulance mass | 3200 kg | `ambulance.tscn` |
+| Vehicle mass | ambulance 3200 kg, truck 1900 kg, car 1400 kg | `ambulance.tscn`, `TrainingVehicleProp._set_driving_values()` |
+| Car / truck top speed | 19.4 m/s (70 km/h) / 18 m/s (65 km/h) | same |
 | Ambulance top speed | 16.7 m/s (60 km/h); reverse 4 m/s | `AmbulanceController.top_speed`, `reverse_top_speed` |
 | Ambulance pull-away | about 6 s to 60 km/h; full brake from 60 km/h in about 2.5 s | `engine_force_max`, `brake_max` |
 | Ambulance steering | 0.55 rad slow, 0.14 rad at top speed | `steer_angle_low_speed`, `steer_angle_high_speed` |
-| Get out of the ambulance | below 0.8 m/s | `AmbulanceController.EXIT_SPEED` |
-| Reach: get into the ambulance | 4.0 m | `PickupInteractor.ambulance_interaction_distance` |
+| Get out of a vehicle | below 0.8 m/s | `DrivableVehicle.EXIT_SPEED` |
+| Reach: get into a vehicle | 4.0 m | `PickupInteractor.vehicle_interaction_distance` |
 
 ---
 
 ## 13. Testing
 
-**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 71 checks (including the whole mission: assess, transfer, raise, load, then drive: joystick to wheels, steering, braking, reverse, cargo riding along, getting out, arriving at the hospital), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
+**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 75 checks (including the whole mission: assess, transfer, raise, load, then drive: joystick to wheels, steering, braking, reverse, cargo riding along, the VIEW cameras, getting out, arriving at the hospital; then driving the car and truck, and the town being built), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
 
 **On a computer, without a window** (used for the November 2026 merges):
 

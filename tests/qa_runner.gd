@@ -157,6 +157,8 @@ func _run_suite() -> void:
 	await _test_push_button()
 	await _test_ambulance_loading()
 	await _test_ambulance_driving()
+	await _test_car_and_truck_driving()
+	_test_town_map()
 
 	_results.append("MANUAL: Real multitouch, app-switch recovery, visual feel, and Xogot-level black-screen behavior still need an iPad check.")
 	await _finish_suite()
@@ -802,7 +804,7 @@ func _test_ambulance_driving() -> void:
 	interaction_button.emit_signal("pressed")
 	await _wait_physics_frames(2)
 	await get_tree().process_frame
-	var chase_camera := ambulance.get_node("ChaseCamera") as Camera3D
+	var chase_camera := ambulance.get_node("DriveCamera") as Camera3D
 	_record(
 		"DRIVE puts the player in the driver's seat",
 		bool(_player.call("is_driving")) and chase_camera.current and _player.collision_layer == 0,
@@ -872,6 +874,20 @@ func _test_ambulance_driving() -> void:
 		released_input == Vector2.ZERO and at_rest and exit_label == "EXIT AMBULANCE",
 		exit_label
 	)
+	var view_button := _mobile_controls.get_node_or_null("ViewButton") as Button
+	var seen_views: Array[String] = [str(ambulance.call("get_camera_view_label"))]
+	var cab_hides_glass := false
+	for _press in range(3):
+		view_button.emit_signal("pressed")
+		await get_tree().process_frame
+		seen_views.append(str(ambulance.call("get_camera_view_label")))
+		if seen_views[-1] == "CAB":
+			cab_hides_glass = (chase_camera.cull_mask & DrivableVehicle.CAB_GLASS_LAYER) == 0
+	_record(
+		"VIEW cycles CHASE, CAB and OVERHEAD (cab sees through the glass)",
+		view_button.visible and seen_views == ["CHASE", "CAB", "OVERHEAD", "CHASE"] and cab_hides_glass,
+		" → ".join(seen_views)
+	)
 	interaction_button.emit_signal("pressed")
 	var yaw_before_exit := ambulance.global_rotation.y
 	await _wait_physics_frames(3)
@@ -903,6 +919,79 @@ func _test_ambulance_driving() -> void:
 		"Stopping in the hospital bay completes the mission",
 		arrived and status_label != null and status_label.text.contains("Mission complete"),
 		""
+	)
+
+
+## The parked car and truck use the same vehicle code as the ambulance.
+func _test_car_and_truck_driving() -> void:
+	var interaction_button := _mobile_controls.get_node_or_null("InteractionButton") as Button
+	var joystick_center: Vector2 = _mobile_controls.call("_joystick_center")
+	for entry in [["TrainingCar", "CAR"], ["PickupTruck", "TRUCK"]]:
+		var vehicle := _main.get_node_or_null(entry[0]) as VehicleBody3D
+		var label_name: String = entry[1]
+		if vehicle == null:
+			_record("%s can be driven" % label_name, false, "%s not found" % entry[0])
+			continue
+		var exit_local: Vector3 = vehicle.get("driver_exit_local")
+		var door_spot := vehicle.to_global(Vector3(exit_local.x - 0.6, 0.0, exit_local.z))
+		door_spot.y = 0.05
+		_player.global_position = door_spot
+		_player.velocity = Vector3.ZERO
+		_player.rotation = Vector3(0.0, vehicle.global_rotation.y - PI * 0.5, 0.0)
+		_camera.rotation = Vector3(-0.15, 0.0, 0.0)
+		await _wait_physics_frames(3)
+		await get_tree().process_frame
+		var drive_label := str(_interactor.call("get_action_label"))
+		interaction_button.emit_signal("pressed")
+		await _wait_physics_frames(2)
+		await get_tree().process_frame
+		var start_position := vehicle.global_position
+		var heading := -vehicle.global_basis.z
+		var finger := InputEventScreenTouch.new()
+		finger.index = TOUCH_ID_FOR_TEST
+		finger.pressed = true
+		finger.position = joystick_center
+		_mobile_controls.call("_handle_touch", finger)
+		_drag_joystick(joystick_center + Vector2(0.0, -80.0))
+		await _wait_physics_frames(90)
+		var travelled := (vehicle.global_position - start_position).dot(heading)
+		_drag_joystick(joystick_center + Vector2(0.0, 80.0))
+		await _wait_for_method_bool(vehicle, "is_stopped", true, 240)
+		_mobile_controls.call("_release_touch", TOUCH_ID_FOR_TEST)
+		await _wait_for_method_bool(vehicle, "can_stop_driving", true, 240)
+		await get_tree().process_frame
+		var exit_label := str(_interactor.call("get_action_label"))
+		interaction_button.emit_signal("pressed")
+		await _wait_physics_frames(3)
+		_record(
+			"%s can be driven" % label_name,
+			drive_label == "DRIVE %s" % label_name and travelled > 1.5
+			and exit_label == "EXIT %s" % label_name and not bool(_player.call("is_driving")),
+			"%s; %.1f m in 1.5 s; %s." % [drive_label, travelled, exit_label]
+		)
+
+
+## The town around the lot (built in code by DriveWorld) is there and solid.
+func _test_town_map() -> void:
+	var town := _main.get_node_or_null("DriveWorld/Town")
+	var roads := 0
+	var junctions := 0
+	var shops := 0
+	if town != null:
+		for child in town.get_children():
+			if child.name.begins_with("Road_"):
+				roads += 1
+			elif child.name.begins_with("Junction_"):
+				junctions += 1
+			elif child.name.ends_with("Shop"):
+				shops += 1
+	var ground_hit := _main.get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(Vector3(-36.0, 5.0, 0.0), Vector3(-36.0, -1.0, 0.0))
+	)
+	_record(
+		"Town map: street loop, junctions and shops on solid ground",
+		town != null and roads >= 10 and junctions >= 8 and shops == 4 and not ground_hit.is_empty(),
+		"%d road tiles, %d junctions, %d shops." % [roads, junctions, shops]
 	)
 
 

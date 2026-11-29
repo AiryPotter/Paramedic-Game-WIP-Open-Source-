@@ -8,15 +8,16 @@ class_name PickupInteractor
 ##   - Only one request is kept at a time; a newer tap replaces an older one.
 ##   - get_*_label(), get_status_text() and can_*() tell the UI what each button and the
 ##     status panel should say, and whether a button is enabled.
-##   - Aiming at the ambulance offers DRIVE AMBULANCE; while driving, INTERACT gets out
-##     once stopped (the joystick drives; see AmbulanceController).
+##   - Aiming at a vehicle offers DRIVE AMBULANCE / CAR / TRUCK; while driving, INTERACT
+##     gets out once stopped and VIEW changes camera (the joystick drives; see
+##     DrivableVehicle).
 ## Child of the Player node. See documentation/ARCHITECTURE.md.
 
 enum Request { NONE, INTERACT, TOSS, PUSH, CHANGE_HEIGHT }
 
 @export var bag_interaction_distance: float = 2.8       ## m reach for bags, KOLE and the patient
 @export var stretcher_interaction_distance: float = 5.5 ## m reach for the stretcher (maintainer decision)
-@export var ambulance_interaction_distance: float = 4.0 ## m reach to get into the ambulance
+@export var vehicle_interaction_distance: float = 4.0 ## m reach to get into a vehicle
 @export_range(0.5, 4.0, 0.1) var maximum_toss_speed: float = 2.8
 
 const PATIENT_AIM_LAYER: int = 2           ## the patient's InteractionArea is on layer 2
@@ -104,7 +105,8 @@ func look_control_moves() -> bool:
 ## Text for the main INTERACT button, based on what is held or aimed at.
 func get_action_label() -> String:
 	if is_driving():
-		return "EXIT AMBULANCE" if player.driving_vehicle.can_stop_driving() else "STOP TO EXIT"
+		var vehicle := player.driving_vehicle
+		return "EXIT %s" % vehicle.display_name if vehicle.can_stop_driving() else "STOP TO EXIT"
 	if is_instance_valid(held_object):
 		return "DROP ITEM"
 	if is_instance_valid(grabbed_stretcher):
@@ -122,8 +124,9 @@ func get_action_label() -> String:
 		if not patient.assessment_started:
 			return "ASSESS PATIENT"
 		return patient.get_transfer_hint(_stretcher)
-	if _get_aimed_ambulance() != null:
-		return "DRIVE AMBULANCE"
+	var aimed_vehicle := _get_aimed_vehicle()
+	if aimed_vehicle != null:
+		return "DRIVE %s" % aimed_vehicle.display_name
 	return "INTERACT"
 
 
@@ -171,20 +174,26 @@ func get_status_text() -> String:
 	return "Assessment recorded. %s." % transfer_hint.capitalize()
 
 
-## Speed, gear and where to go. Shown instead of the mission text while driving.
+## Speed, gear, camera and where to go. Shown instead of the mission text while driving.
 func _get_driving_status_text() -> String:
 	var vehicle := player.driving_vehicle
 	var speed_line := "DRIVING · %d km/h" % roundi(absf(vehicle.get_speed_kmh()))
 	if vehicle.is_reversing():
 		speed_line += " · REVERSE"
-	var hint: String
-	if vehicle.arrived_at_hospital:
-		hint = "Mission complete. Tap EXIT AMBULANCE."
-	elif not vehicle.has_loaded_stretcher():
-		hint = "The stretcher is not loaded yet. Drive back to the training lot."
-	else:
-		hint = "Follow the road to the hospital bay and stop inside the yellow box."
-	return "%s\nJoystick: up to drive, back to brake or reverse, sideways to steer.\n%s" % [speed_line, hint]
+	speed_line += " · %s" % vehicle.display_name
+	return "%s\nJoystick: up to drive, back to brake or reverse, sideways to steer.\n%s" % [
+		speed_line, vehicle.get_drive_hint()
+	]
+
+
+func get_view_label() -> String:
+	return "VIEW: %s" % player.driving_vehicle.get_camera_view_label() if is_driving() else "VIEW"
+
+
+## VIEW button while driving: CHASE, CAB, OVERHEAD.
+func cycle_vehicle_view() -> void:
+	if is_driving():
+		player.driving_vehicle.cycle_camera_view()
 
 
 func can_change_stretcher_height() -> bool:
@@ -290,14 +299,15 @@ func _refresh_aim_target() -> void:
 	_aimed_distance = origin.distance_to(hit.get("position"))
 
 
-## The ambulance if the ray hit it within reach and it can be driven right now.
-func _get_aimed_ambulance() -> AmbulanceController:
+## The vehicle (ambulance, car or truck) if the ray hit it within reach and it can be
+## driven right now.
+func _get_aimed_vehicle() -> DrivableVehicle:
 	if is_instance_valid(held_object) or is_instance_valid(grabbed_stretcher):
 		return null
-	var ambulance := _aimed_collider as AmbulanceController
-	if ambulance == null or _aimed_distance > ambulance_interaction_distance:
+	var vehicle := _aimed_collider as DrivableVehicle
+	if vehicle == null or _aimed_distance > vehicle_interaction_distance:
 		return null
-	return ambulance if ambulance.can_start_driving() else null
+	return vehicle if vehicle.can_start_driving() else null
 
 
 ## The patient if the ray hit the patient or any of its child areas.
@@ -327,10 +337,10 @@ func _try_pick_up_object() -> void:
 		patient.transfer_to_stretcher(_stretcher)
 		return
 
-	var ambulance := _get_aimed_ambulance()
-	if ambulance != null:
-		if ambulance.start_driving(player):
-			player.enter_driving_mode(ambulance)
+	var vehicle := _get_aimed_vehicle()
+	if vehicle != null:
+		if vehicle.start_driving(player):
+			player.enter_driving_mode(vehicle)
 		return
 
 	if _aimed_collider is HoldableObject:
@@ -343,7 +353,7 @@ func _try_pick_up_object() -> void:
 			grabbed_stretcher = stretcher
 
 
-## Out of the ambulance, beside the driver's door. Only once it has (nearly) stopped.
+## Out of the vehicle, beside the driver's door. Only once it has (nearly) stopped.
 func _try_exit_ambulance() -> void:
 	var vehicle := player.driving_vehicle
 	if vehicle.stop_driving():

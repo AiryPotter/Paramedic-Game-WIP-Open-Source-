@@ -7,7 +7,7 @@ shader_type spatial;
 instance uniform vec2 road_direction = vec2(0.0, -1.0);  // world XZ direction of travel
 instance uniform float center_line = 1.0;                // 0 on the corner square
 instance uniform float edge_lines = 1.0;
-uniform float road_width = 8.0;
+instance uniform float road_width = 8.0;          // set per tile: town streets are narrower
 uniform vec3 asphalt_color : source_color = vec3(0.25, 0.24, 0.225);
 uniform vec3 edge_color : source_color = vec3(0.93, 0.92, 0.86);
 uniform vec3 center_color : source_color = vec3(0.95, 0.75, 0.1);

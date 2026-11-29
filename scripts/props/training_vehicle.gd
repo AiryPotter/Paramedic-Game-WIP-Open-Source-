@@ -1,12 +1,64 @@
 @tool
-extends StaticBody3D
+extends DrivableVehicle
 class_name TrainingVehicleProp
+
+## The parked car and pickup truck in the training lot. Both are drivable: the body is
+## built from simple boxes in code (so it also shows in the editor), on four real wheels.
+## Driving, cameras and getting in and out come from DrivableVehicle
+## (scripts/vehicles/drivable_vehicle.gd); this script only sets each style's size,
+## weight, speed and seat positions.
 
 @export_enum("car", "pickup_truck") var vehicle_style: String = "car"
 
+const WHEEL_RADIUS: float = 0.34
+const WHEEL_CENTER_Y: float = 0.36       ## wheel center height when parked
+const SUSPENSION_REST: float = 0.15
+const SUSPENSION_SAG: float = 0.04       ## how far the springs settle under the weight
+
 
 func _ready() -> void:
+	_set_driving_values()
 	_build_vehicle()
+	super._ready()
+
+
+## Per-style tuning. Values scale with weight so the car, truck and ambulance feel alike.
+func _set_driving_values() -> void:
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	if vehicle_style == "pickup_truck":
+		display_name = "TRUCK"
+		mass = 1900.0
+		center_of_mass = Vector3(0.0, 0.5, 0.0)
+		engine_force_max = 3400.0
+		reverse_force_max = 2600.0
+		brake_max = 55.0
+		parking_brake = 40.0
+		top_speed = 18.0
+		steer_angle_low_speed = 0.55
+		steer_angle_high_speed = 0.15
+		driver_seat_local = Vector3(-0.42, 1.1, -0.6)
+		driver_exit_local = Vector3(-2.0, 0.05, -0.6)
+		driver_eye_local = Vector3(-0.42, 1.55, -0.75)
+		center_local = Vector3.ZERO
+		chase_distance = 8.5
+		chase_height = 3.4
+	else:
+		display_name = "CAR"
+		mass = 1400.0
+		center_of_mass = Vector3(0.0, 0.45, 0.0)
+		engine_force_max = 2800.0
+		reverse_force_max = 2100.0
+		brake_max = 40.0
+		parking_brake = 30.0
+		top_speed = 19.4
+		steer_angle_low_speed = 0.6
+		steer_angle_high_speed = 0.18
+		driver_seat_local = Vector3(-0.4, 1.0, -0.1)
+		driver_exit_local = Vector3(-1.9, 0.05, -0.1)
+		driver_eye_local = Vector3(-0.4, 1.45, -0.2)
+		center_local = Vector3.ZERO
+		chase_distance = 7.5
+		chase_height = 3.0
 
 
 func _build_vehicle() -> void:
@@ -81,22 +133,33 @@ func _build_pickup_truck() -> void:
 	_add_collision_box("BedCollision", Vector3(1.76, 0.14, 1.58), Vector3(0.0, 1.0, 1.25))
 
 
-func _add_wheels(side_offset: float, front_z: float, rear_z: float, hub_material: Material) -> void:
+## Four VehicleWheel3D: the pair at -Z (the front) steers, the pair at +Z drives.
+func _add_wheels(side_offset: float, rear_z: float, front_z: float, hub_material: Material) -> void:
 	for side in [-1.0, 1.0]:
-		_add_wheel(side * side_offset, front_z, hub_material)
-		_add_wheel(side * side_offset, -rear_z, hub_material)
+		_add_wheel(side * side_offset, rear_z, hub_material)
+		_add_wheel(side * side_offset, -front_z, hub_material)
 
 
 func _add_wheel(x: float, z: float, hub_material: Material) -> void:
-	_add_cylinder("Tire", 0.34, 0.2, Vector3(x, 0.36, z), SurfaceMaterials.rubber(), true)
-	_add_cylinder(
-		"WheelHub",
-		0.16,
-		0.035,
-		Vector3(x + signf(x) * 0.11, 0.36, z),
-		hub_material,
-		true
-	)
+	var wheel := VehicleWheel3D.new()
+	wheel.name = "Wheel%s%s" % ["Left" if x < 0.0 else "Right", "Front" if z < 0.0 else "Rear"]
+	# The suspension pulls the wheel down to the ground; its node sits that much higher.
+	wheel.position = Vector3(x, WHEEL_CENTER_Y + SUSPENSION_REST - SUSPENSION_SAG, z)
+	wheel.use_as_steering = z < 0.0
+	wheel.use_as_traction = z > 0.0
+	wheel.wheel_radius = WHEEL_RADIUS
+	wheel.wheel_rest_length = SUSPENSION_REST
+	wheel.suspension_travel = 0.15
+	wheel.suspension_stiffness = 40.0
+	wheel.suspension_max_force = mass * 9.8
+	wheel.damping_compression = 0.9
+	wheel.damping_relaxation = 1.1
+	wheel.wheel_friction_slip = 4.0
+	wheel.wheel_roll_influence = 0.35
+	add_child(wheel)
+	# Tire and hub turn and spin with the wheel.
+	_add_cylinder("Tire", WHEEL_RADIUS, 0.2, Vector3.ZERO, SurfaceMaterials.rubber(), true, wheel)
+	_add_cylinder("WheelHub", 0.16, 0.035, Vector3(signf(x) * 0.11, 0.0, 0.0), hub_material, true, wheel)
 
 
 func _add_box(
@@ -114,6 +177,8 @@ func _add_box(
 	mesh_instance.material_override = material
 	mesh_instance.position = part_position
 	mesh_instance.rotation = part_rotation
+	if material == SurfaceMaterials.glass():
+		mesh_instance.layers = DrivableVehicle.CAB_GLASS_LAYER  # see-through from the cab
 	add_child(mesh_instance)
 
 
@@ -123,7 +188,8 @@ func _add_cylinder(
 	cylinder_height: float,
 	part_position: Vector3,
 	material: Material,
-	rotate_to_axle: bool = false
+	rotate_to_axle: bool = false,
+	parent: Node3D = null
 ) -> void:
 	var mesh_instance := MeshInstance3D.new()
 	mesh_instance.name = part_name
@@ -137,7 +203,7 @@ func _add_cylinder(
 	mesh_instance.position = part_position
 	if rotate_to_axle:
 		mesh_instance.rotation.z = PI * 0.5
-	add_child(mesh_instance)
+	(parent if parent != null else self).add_child(mesh_instance)
 
 
 func _add_collision_box(shape_name: String, shape_size: Vector3, shape_position: Vector3) -> void:

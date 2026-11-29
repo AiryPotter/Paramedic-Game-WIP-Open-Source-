@@ -2,13 +2,19 @@
 extends Node3D
 class_name DriveWorld
 
-## Everything outside the 24 x 24 m training lot: grass, the road to the hospital, cones,
-## a sign, and the hospital with its ambulance bay. Built from code at start (like the
-## parked vehicles), so it also shows in the editor. Early form: details such as bins,
-## street lights and traffic poles come in a later milestone (documentation/GAME_DESIGN.md).
+## Everything outside the 24 x 24 m training lot: grass, a small town around the lot, the
+## road to the hospital, cones, a sign, and the hospital with its ambulance bay. Built from
+## code at start (like the parked vehicles), so it also shows in the editor. Early form:
+## details such as bins, street lights and traffic poles come in Milestone 16b
+## (documentation/GAME_DESIGN.md).
 ##
-## Layout, in world metres (the lot is x and z from -12 to 12; the ambulance faces -Z):
-##   - North road: 8 m wide, x = 0, from the lot's north edge (z = -12) to z = -92.
+## Layout, in world metres (the lot is x and z from -12 to 12; vehicles face -Z):
+##   - Town loop (the layout ChatGPT designed on the iPad, 2026-11-28): four 7 m streets
+##     around the lot, North z = -28, South z = 28, West x = -36, East x = 36; a 6 m yard
+##     connector along the lot's east side (x = 14); a cross street (z = 0) from it to East
+##     Street; raised sidewalks around the outside; four shops in the blocks.
+##   - North road: 8 m wide, x = 0, from the lot's north edge (z = -12) through the town's
+##     North Street to z = -92.
 ##   - Corner at (0, -96), then the east road along z = -96 to x = 84.
 ##   - Hospital forecourt x 84..104; ambulance bay (yellow box) x 87..97, z -98.6..-93.4.
 ##   - Stopping with the loaded stretcher inside the bay completes the mission
@@ -33,6 +39,14 @@ const EAST_ROAD_END_X: float = 84.0
 const BAY_MIN: Vector2 = Vector2(87.0, -98.6)       ## x, z
 const BAY_MAX: Vector2 = Vector2(97.0, -93.4)
 const BAY_MARGIN: float = 0.4                       ## how far the center may sit outside
+const TOWN_STREET_WIDTH: float = 7.0
+const CONNECTOR_WIDTH: float = 6.0
+const TOWN_NORTH_Z: float = -28.0
+const TOWN_SOUTH_Z: float = 28.0
+const TOWN_WEST_X: float = -36.0
+const TOWN_EAST_X: float = 36.0
+const CONNECTOR_X: float = 14.0
+const SIDEWALK_HEIGHT: float = 0.12                 ## low kerb: wheels and feet roll over it
 const SMALL_PROP_RANGE: float = 90.0                ## m; cones and markings stop drawing
 const SIGN_RANGE: float = 140.0
 
@@ -51,6 +65,7 @@ func _ready() -> void:
 	_grass_material.shader = GRASS_SHADER
 	_build_ground()
 	_build_roads()
+	_build_town()
 	_build_cones()
 	_build_signs()
 	_build_hospital()
@@ -134,9 +149,13 @@ func _build_roads() -> void:
 	var roads := Node3D.new()
 	roads.name = "Roads"
 	add_child(roads)
-	# North road, lot edge to the corner.
+	# North road, lot edge to the corner, crossing the town's North Street.
 	var north_end := CORNER_CENTER.y + ROAD_WIDTH * 0.5
-	_add_road_run(roads, Vector2(0.0, NORTH_ROAD_START_Z), Vector2(0.0, north_end), Vector2(0.0, -1.0))
+	var crossing_south := TOWN_NORTH_Z + TOWN_STREET_WIDTH * 0.5
+	var crossing_north := TOWN_NORTH_Z - TOWN_STREET_WIDTH * 0.5
+	_add_road_run(roads, Vector2(0.0, NORTH_ROAD_START_Z), Vector2(0.0, crossing_south), Vector2(0.0, -1.0))
+	_add_road_run(roads, Vector2(0.0, crossing_north), Vector2(0.0, north_end), Vector2(0.0, -1.0))
+	_add_junction(roads, Vector2(0.0, TOWN_NORTH_Z), Vector2(ROAD_WIDTH, TOWN_STREET_WIDTH))
 	# East road, corner to the hospital forecourt.
 	var east_start := CORNER_CENTER.x + ROAD_WIDTH * 0.5
 	_add_road_run(roads, Vector2(east_start, CORNER_CENTER.y), Vector2(EAST_ROAD_END_X, CORNER_CENTER.y), Vector2(1.0, 0.0))
@@ -145,29 +164,148 @@ func _build_roads() -> void:
 
 
 ## Splits a straight run into tiles of at most TILE_SIZE so each can be culled.
-func _add_road_run(parent: Node3D, from: Vector2, to: Vector2, direction: Vector2) -> void:
+func _add_road_run(parent: Node3D, from: Vector2, to: Vector2, direction: Vector2, width: float = ROAD_WIDTH) -> void:
 	var length := from.distance_to(to)
 	var count := ceili(length / TILE_SIZE)
 	var piece := length / count
 	for index in range(count):
 		var center := from + direction * piece * (index + 0.5)
-		_add_road_tile(parent, "Road_%d_%d" % [roundi(center.x), roundi(center.y)], center, direction, piece, true)
+		_add_road_tile(parent, "Road_%d_%d" % [roundi(center.x), roundi(center.y)], center, direction, piece, true, width)
 
 
-func _add_road_tile(parent: Node3D, tile_name: String, center: Vector2, direction: Vector2, length: float, center_line: bool) -> void:
+func _add_road_tile(
+	parent: Node3D,
+	tile_name: String,
+	center: Vector2,
+	direction: Vector2,
+	length: float,
+	center_line: bool,
+	width: float = ROAD_WIDTH
+) -> void:
 	var tile := MeshInstance3D.new()
 	tile.name = tile_name
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(ROAD_WIDTH, length)   # x across the road, z along it
+	plane.size = Vector2(width, length)   # x across the road, z along it
 	tile.mesh = plane
 	tile.material_override = _road_material
 	tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	tile.position = Vector3(center.x, 0.004, center.y)
 	tile.rotation.y = atan2(-direction.x, -direction.y)   # plane's -Z along the road
 	tile.set_instance_shader_parameter("road_direction", direction)
+	tile.set_instance_shader_parameter("road_width", width)
 	tile.set_instance_shader_parameter("center_line", 1.0 if center_line else 0.0)
 	tile.set_instance_shader_parameter("edge_lines", 1.0 if center_line else 0.0)
 	parent.add_child(tile)
+
+
+## Plain asphalt where roads meet, so their painted lines don't cross each other.
+func _add_junction(parent: Node3D, center: Vector2, size: Vector2) -> void:
+	var tile := MeshInstance3D.new()
+	tile.name = "Junction_%d_%d" % [roundi(center.x), roundi(center.y)]
+	var plane := PlaneMesh.new()
+	plane.size = size
+	tile.mesh = plane
+	tile.material_override = _road_material
+	tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tile.position = Vector3(center.x, 0.004, center.y)
+	tile.set_instance_shader_parameter("road_width", size.x)
+	tile.set_instance_shader_parameter("center_line", 0.0)
+	tile.set_instance_shader_parameter("edge_lines", 0.0)
+	parent.add_child(tile)
+
+
+# ======================================================================================
+# Town: street loop, yard connector, cross street, sidewalks and shops
+# ======================================================================================
+
+func _build_town() -> void:
+	var town := Node3D.new()
+	town.name = "Town"
+	add_child(town)
+	var half := TOWN_STREET_WIDTH * 0.5
+	var connector_half := CONNECTOR_WIDTH * 0.5
+	var east := Vector2(1.0, 0.0)
+	var south := Vector2(0.0, 1.0)
+
+	# Streets, broken at every junction.
+	for street_z in [TOWN_NORTH_Z, TOWN_SOUTH_Z]:
+		var west_start := TOWN_WEST_X + half
+		var east_end := TOWN_EAST_X - half
+		if street_z == TOWN_NORTH_Z:
+			# The north road crosses here (its junction is built with the roads).
+			_add_road_run(town, Vector2(west_start, street_z), Vector2(-ROAD_WIDTH * 0.5, street_z), east, TOWN_STREET_WIDTH)
+			_add_road_run(town, Vector2(ROAD_WIDTH * 0.5, street_z), Vector2(CONNECTOR_X - connector_half, street_z), east, TOWN_STREET_WIDTH)
+		else:
+			_add_road_run(town, Vector2(west_start, street_z), Vector2(CONNECTOR_X - connector_half, street_z), east, TOWN_STREET_WIDTH)
+		_add_road_run(town, Vector2(CONNECTOR_X + connector_half, street_z), Vector2(east_end, street_z), east, TOWN_STREET_WIDTH)
+		_add_junction(town, Vector2(CONNECTOR_X, street_z), Vector2(CONNECTOR_WIDTH, TOWN_STREET_WIDTH))
+		_add_junction(town, Vector2(TOWN_WEST_X, street_z), Vector2(TOWN_STREET_WIDTH, TOWN_STREET_WIDTH))
+		_add_junction(town, Vector2(TOWN_EAST_X, street_z), Vector2(TOWN_STREET_WIDTH, TOWN_STREET_WIDTH))
+	var north_inner := TOWN_NORTH_Z + half
+	var south_inner := TOWN_SOUTH_Z - half
+	_add_road_run(town, Vector2(TOWN_WEST_X, north_inner), Vector2(TOWN_WEST_X, south_inner), south, TOWN_STREET_WIDTH)
+	# East Street and the yard connector meet the cross street at z = 0.
+	for street in [[TOWN_EAST_X, TOWN_STREET_WIDTH], [CONNECTOR_X, CONNECTOR_WIDTH]]:
+		var x: float = street[0]
+		var width: float = street[1]
+		_add_road_run(town, Vector2(x, north_inner), Vector2(x, -connector_half), south, width)
+		_add_road_run(town, Vector2(x, connector_half), Vector2(x, south_inner), south, width)
+		_add_junction(town, Vector2(x, 0.0), Vector2(width, CONNECTOR_WIDTH))
+	_add_road_run(town, Vector2(CONNECTOR_X + connector_half, 0.0), Vector2(TOWN_EAST_X - half, 0.0), east, CONNECTOR_WIDTH)
+
+	# Raised sidewalks around the outside of the loop, open where the north road passes.
+	var kerb_body := _static_body(town)
+	kerb_body.name = "Sidewalks"
+	var pavement := SurfaceMaterials.concrete(Color(0.6, 0.6, 0.57))
+	var outer_x := TOWN_EAST_X + half + 0.9
+	var outer_z := TOWN_SOUTH_Z + half + 0.9
+	var gap := ROAD_WIDTH * 0.5 + 0.3
+	_add_sidewalk(town, kerb_body, Vector3(outer_x - gap, 0.0, 1.8), Vector3((-outer_x - gap) * 0.5, 0.0, -outer_z), pavement)
+	_add_sidewalk(town, kerb_body, Vector3(outer_x - gap, 0.0, 1.8), Vector3((outer_x + gap) * 0.5, 0.0, -outer_z), pavement)
+	_add_sidewalk(town, kerb_body, Vector3(outer_x * 2.0, 0.0, 1.8), Vector3(0.0, 0.0, outer_z), pavement)
+	_add_sidewalk(town, kerb_body, Vector3(1.8, 0.0, outer_z * 2.0), Vector3(-outer_x, 0.0, 0.0), pavement)
+	_add_sidewalk(town, kerb_body, Vector3(1.8, 0.0, outer_z * 2.0), Vector3(outer_x, 0.0, 0.0), pavement)
+
+	# Shops in the four blocks (sizes and colours from the iPad layout).
+	var shops := [
+		["NorthWestShop", Vector3(-22.0, 0.0, -15.0), Color(0.62, 0.57, 0.46)],
+		["SouthWestShop", Vector3(-22.0, 0.0, 15.0), Color(0.55, 0.64, 0.65)],
+		["NorthEastShop", Vector3(25.0, 0.0, -15.0), Color(0.68, 0.58, 0.49)],
+		["SouthEastShop", Vector3(25.0, 0.0, 15.0), Color(0.57, 0.63, 0.52)],
+	]
+	for shop in shops:
+		_add_shop(town, shop[0], shop[1], Vector3(13.0, 5.2, 13.0), shop[2])
+
+
+## A kerb-height strip of pavement. size.y is ignored (always SIDEWALK_HEIGHT).
+func _add_sidewalk(parent: Node3D, body: StaticBody3D, size: Vector3, center: Vector3, material: Material) -> void:
+	var box := BoxMesh.new()
+	box.size = Vector3(size.x, SIDEWALK_HEIGHT, size.z)
+	var walk_position := Vector3(center.x, SIDEWALK_HEIGHT * 0.5, center.z)
+	var walk := _add_mesh(parent, box, walk_position, material, 0.0)
+	walk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_add_box_collision(body, box.size, walk_position)
+
+
+## A plain shop: walls, a band of windows front and back, and a door facing north.
+func _add_shop(parent: Node3D, shop_name: String, ground_center: Vector3, size: Vector3, wall_color: Color) -> void:
+	var shop := Node3D.new()
+	shop.name = shop_name
+	shop.position = ground_center
+	parent.add_child(shop)
+	var walls := BoxMesh.new()
+	walls.size = size
+	_add_mesh(shop, walls, Vector3(0.0, size.y * 0.5, 0.0), SurfaceMaterials.concrete(wall_color), 0.0)
+	_add_box_collision(_static_body(shop), size, Vector3(0.0, size.y * 0.5, 0.0))
+	var window := BoxMesh.new()
+	window.size = Vector3(2.1, 1.2, 0.06)
+	for side in [-1.0, 1.0]:
+		for index in range(3):
+			var window_position := Vector3(-4.0 + index * 4.0, 2.8, side * (size.z * 0.5 + 0.03))
+			_add_mesh(shop, window, window_position, SurfaceMaterials.glass(), SIGN_RANGE)
+	var door := BoxMesh.new()
+	door.size = Vector3(1.4, 2.2, 0.06)
+	_add_mesh(shop, door, Vector3(0.0, 1.1, -(size.z * 0.5 + 0.035)), SurfaceMaterials.plastic(Color(0.25, 0.2, 0.16)), SIGN_RANGE)
 
 
 # ======================================================================================
@@ -185,6 +323,10 @@ func _build_cones() -> void:
 		spots.append(Vector2(outer_x, CORNER_CENTER.y + 3.0 - step * 2.0))
 	for step in range(4):
 		spots.append(Vector2(CORNER_CENTER.x - 2.0 + step * 2.2, outer_z))
+	# Beside the yard connector street (the iPad town's cones).
+	for z in [11.0, 14.2, 17.4]:
+		spots.append(Vector2(CONNECTOR_X - CONNECTOR_WIDTH * 0.5 - 0.4, z))
+		spots.append(Vector2(CONNECTOR_X + CONNECTOR_WIDTH * 0.5 + 0.4, -z))
 	var cone_mesh := CylinderMesh.new()
 	cone_mesh.top_radius = 0.04
 	cone_mesh.bottom_radius = 0.17

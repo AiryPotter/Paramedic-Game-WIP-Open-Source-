@@ -94,6 +94,7 @@ center_of_mass_mode = 1
 center_of_mass = Vector3(0, 0.55, -1.15)
 can_sleep = false
 script = ExtResource("1_ambulance")
+display_name = "AMBULANCE"
 
 [node name="Body" type="Node3D" parent="."]
 position = Vector3(0, 0.3, 0)
@@ -165,18 +166,21 @@ material_override = SubResource("Material_white")
 
 
 [node name="Windshield" type="MeshInstance3D" parent="Body"]
+layers = 1024
 position = Vector3(0, 1.7, -4.72)
 mesh = SubResource("Mesh_window")
 material_override = SubResource("Material_glass")
 
 
 [node name="SideWindowLeft" type="MeshInstance3D" parent="Body"]
+layers = 1024
 position = Vector3(-1.36, 1.72, -3.55)
 mesh = SubResource("Mesh_side_window")
 material_override = SubResource("Material_glass")
 
 
 [node name="SideWindowRight" type="MeshInstance3D" parent="Body"]
+layers = 1024
 position = Vector3(1.36, 1.72, -3.55)
 mesh = SubResource("Mesh_side_window")
 material_override = SubResource("Material_glass")
@@ -309,7 +313,7 @@ rotation = Vector3(0, 0, 1.5708)
 mesh = SubResource("Mesh_tire")
 material_override = SubResource("Material_dark")
 
-[node name="ChaseCamera" type="Camera3D" parent="."]
+[node name="DriveCamera" type="Camera3D" parent="."]
 top_level = true
 fov = 70.0
 far = 320.0

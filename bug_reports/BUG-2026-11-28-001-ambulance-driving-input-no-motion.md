@@ -147,6 +147,7 @@ The defect is resolved when all of the following pass on the target iPad/Xogot b
 |---|---|---|
 | 2026-11-28 | Initial report created from user reproduction and screenshot | Open; root cause not yet diagnosed |
 | 2026-11-28 | Claude Code: driving built into the repo from the earlier driving starter; two causes reproduced and fixed; 13 driving QA checks added (see Resolution) | Fixed in the repo; 71/71 QA checks pass in Godot 4.7.2 on a computer; iPad check pending |
+| 2026-11-28 | The iPad's own driving code reached GitHub (`merged-edition`, 646fd24). Cause reproduced on it (see section 12) | iPad code's cause confirmed. `main` keeps the working driving; the iPad's town map was moved onto it; 75/75 QA checks pass |
 
 ---
 
@@ -181,3 +182,11 @@ The defect is resolved when all of the following pass on the target iPad/Xogot b
 | No errors | Pass (no script errors in the run) | whole suite |
 
 **Still to verify on the iPad:** the same checks with real fingers, especially steering and braking while a second finger rests on the LOOK pad, and the frame rate on the road.
+
+## 12. The iPad's own code, confirmed (Claude Code, 2026-11-28, later)
+
+The iPad's driving code later reached GitHub on `merged-edition` (commit 646fd24), and the bug was reproduced on it in Godot 4.7.2. In that version the ambulance is a scripted `CharacterBody3D`, not a wheeled vehicle. Holding the accelerator raised the target speed to 11.9 m/s after 2 s, but the ambulance did not move at all, and its last collision was `TrainingFloor`, exactly as in the screenshot.
+
+**Cause (confirmed):** the ambulance's collision shapes sat at floor level. `VehicleBaseCollision`'s bottom was at y = 0.0, and `FrontBulkheadCollision`'s was 5 mm *into* the floor. The script also set the ambulance's height to the floor's height after every move. So every attempt to move forward started inside the floor, and Godot's character movement stopped it there. A test move of 5 cm forward reported "blocked by TrainingFloor, normal (0, 1, 0)".
+
+**Resolution:** the developer chose to keep `main`'s wheeled driving, whose body sits 0.3 m up with only the wheels touching the ground, and to bring the iPad's town map over to it. `merged-edition` is left unchanged for reference.

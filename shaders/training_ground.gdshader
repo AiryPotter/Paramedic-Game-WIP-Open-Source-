@@ -5,7 +5,7 @@ shader_type spatial;
 //   - Asphalt with fine grain and faint stains, made from noise (no texture files).
 //   - White parking-bay lines for the pickup truck, ambulance and car, and a border line.
 //   - A yellow hatched loading box behind the ambulance's rear ramp.
-//   - A concrete kerb band around the edge of the lot, open where the road leaves (north).
+//   - A concrete kerb band around the edge of the lot, open where roads leave (north, east).
 //
 // Everything is placed in world metres, so if vehicles move in main.tscn, move the
 // matching numbers below too. Lines are anti-aliased with fwidth() so they stay crisp
@@ -70,8 +70,11 @@ void fragment() {
 	// --- White lines: lot border and parking bays -----------------------------------
 	float border_distance = lot_half_size - 0.6;
 	float lines = stripe(max(abs(p.x), abs(p.y)) - border_distance, 0.05);
-	// Gap in the border and kerb where the road leaves the lot (north edge, |x| < 4 m).
-	float road_exit = between(p.x, -4.0, 4.0) * (1.0 - between(p.y, -lot_half_size + 1.2, lot_half_size));
+	// Gaps in the border and kerb where roads leave the lot: north (|x| < 4 m) and east.
+	float north_exit = between(p.x, -4.0, 4.0) * (1.0 - between(p.y, -lot_half_size + 1.2, lot_half_size));
+	// The whole east side is open too: the town's yard connector street runs along it.
+	float east_exit = 1.0 - between(p.x, -lot_half_size, lot_half_size - 1.2);
+	float road_exit = max(north_exit, east_exit);
 	lines *= 1.0 - road_exit;
 	// Bay dividers either side of the truck (x = -3), ambulance (x = 0) and car (x = 3).
 	float in_bay_rows = between(p.y, -11.3, -0.6);

@@ -27,8 +27,9 @@ A paramedic video game designed to prepare students for the logistical challenge
   - a PUSH action that lets it coast,
   - LOWER and RAISE for loading (the stretcher stays put while lowered).
 - A neutral training mannequin that can be assessed, then transferred onto a lowered, lined-up stretcher (placeholder only; it cannot be picked up).
-- A generic ambulance with a forgiving LOAD, then **driving**: real wheels and suspension, steered with the same joystick, a chase camera, and a road from the training lot to a hospital bay where the mission ends.
-- A parked car, a pickup truck and four bystanders as obstacles.
+- A generic ambulance with a forgiving LOAD, then **driving**: real wheels and suspension, steered with the same joystick, chase, cab and overhead cameras, and a road from the training lot to a hospital bay where the mission ends.
+- A small town around the training lot: a street loop, a cross street, sidewalks and shops. The parked car and pickup truck can be driven too.
+- Four bystanders.
 - A sunlit training lot: sky, soft shadows, painted parking bays and a loading box behind the ambulance, with glossy paint, glass, metal, rubber and fabric surfaces.
 - An on-device test runner (`tests/qa_runner.tscn`).
 
@@ -38,10 +39,11 @@ Most of this still needs testing on iPad. See the [development log](https://gith
 
 | Control | What it does |
 |---|---|
-| Left joystick | Walk, or drive the stretcher while holding it. In the ambulance: up to drive, back to brake (keep it back once stopped to reverse), sideways to steer. |
+| Left joystick | Walk, or drive the stretcher while holding it. In a vehicle: up to drive, back to brake (keep it back once stopped to reverse), sideways to steer. |
 | Right LOOK pad | Look around. While holding the stretcher or driving, it orbits the camera. |
-| INTERACT | Pick up or drop items, grab or release the stretcher, assess or transfer the patient, load the stretcher into the ambulance, get in (DRIVE AMBULANCE) and out (EXIT AMBULANCE, once stopped). The label changes with what you aim at. |
+| INTERACT | Pick up or drop items, grab or release the stretcher, assess or transfer the patient, load the stretcher into the ambulance, get into a vehicle (DRIVE AMBULANCE / CAR / TRUCK) and out (EXIT, once stopped). The label changes with what you aim at. |
 | TOSS | Toss the item you are holding |
+| VIEW | While driving: switch between CHASE, CAB and OVERHEAD cameras |
 | FRONT / REAR | Lock or free the front or rear casters (while holding the stretcher) |
 | PUSH | Let go of the stretcher and push it so it coasts. At the ambulance's rear, when ready, it reads LOAD STRETCHER. |
 | LOWER / RAISE | Lower the stretcher for loading, or raise it for moving (only when stopped) |
@@ -83,8 +85,9 @@ scripts/
   equipment/               KOLE impact damage
   stretcher/               Stretcher steering, locks, pad, height, push
   patient/                 Mannequin assessment and transfer
-  ambulance/               Ambulance loading and driving
-  world/                   Road, grass and hospital outside the lot
+  ambulance/               Ambulance loading
+  vehicles/                Driving for every vehicle (ambulance, car, truck)
+  world/                   Town, road, grass and hospital outside the lot
   props/                   Vehicles and bystanders, built from simple shapes
   visual/                  Shared surface materials (paint, glass, metal, fabric...)
   ui/                      Menus and the control layout editor
