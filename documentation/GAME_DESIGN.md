@@ -13,7 +13,7 @@ A complete, replayable call should include:
 3. **Patient encounter:** communicate and gather findings through explicit interactions.
 4. **Care and backup:** use only scenario steps that come from the maintainer's service protocols and have been checked by a qualified paramedic or instructor. Backup acts on its own after arriving.
 5. **Extrication:** move the patient with a stair chair on stairs, then the 1.0 m stretcher through a compact, readable obstacle course. Build doors and halls to fit the stretcher.
-6. **Loading and transport:** load the stretcher into the ambulance, drive to the hospital bay, and stop inside the marked arrival area. A structured **MIST** verbal handover and scoring remain deferred until approved scenario content is available.
+6. **Loading and handover:** load the stretcher into a parked ambulance, transition to a hospital bay, and give a structured **MIST** verbal report. Driving is outside the first demo's scope.
 7. **Debrief:** show an explained score, what went well, what was missed, and a concise event timeline. Unneeded backup gets a debrief note but no point penalty.
 
 ## Design pillars
@@ -27,7 +27,7 @@ A complete, replayable call should include:
 
 ## Current prototype
 
-The project has touch movement/look, equipment pickup and toss, two paramedic bags, KOLE, a 2.20 m stretcher with caster locks and a sticky pad, and low-speed ambulance driving through a small town route to a marked hospital bay. The training mannequin remains a non-graphic placeholder with no symptoms, vital signs, diagnosis, or treatment rules. It transfers to a lowered, stopped, aligned stretcher; patient pickup and tossing are unavailable. Stretcher maneuvering and sticky-bag overhang have been approved by the developer. The ambulance ride, loaded-cargo behavior, hospital arrival, and target-iPad performance still require runtime/device verification.
+The project already has touch movement/look, pickup and toss interactions for equipment, two paramedic bags, KOLE, and a 2.20 m stretcher with caster locks and a sticky pad. The training mannequin is a non-graphic placeholder with no symptoms, vital signs, diagnosis, or treatment rules. After assessment, it transfers to a lowered, stopped, aligned stretcher through a short interaction animation; patient pickup and tossing are intentionally unavailable. The developer confirms stretcher maneuvering and sticky bag overhang feel good. A neutral equipment-transport mission and parked ambulance loading are in progress and still need runtime and device testing.
 
 ## Roadmap
 
@@ -41,11 +41,11 @@ Add a simple main menu, pause/restart flow, and settings. Introduce a small `Gam
 
 ### Milestone 11 — Stretcher obstacle course
 
-Build one two-level house blockout with an upstairs room, stairs, living room, hallway, exit, and driveway. The paramedic works alone; use a tracked stair chair for the stair descent, then transfer to the stretcher at the bottom. Keep doors and corridors generous enough for the 1.0 m stretcher; create challenge with corners, clutter, rugs, thresholds, and furniture rather than unfairly narrow openings. Track hard stretcher impacts and time to exit.
+Build one two-level house blockout with an upstairs room, stairs, living room, hallway, exit, and driveway. The paramedic works alone (maintainer decision), so stairs use a tracked stair chair that one person guides down; then transfer to the stretcher at the bottom. Keep doors and corridors generous enough for the 1.0 m stretcher; create challenge with corners, clutter, rugs, thresholds, and furniture rather than unfairly narrow openings. Track hard stretcher impacts and time to exit.
 
 ### Milestone 12 — People and transfer
 
-Add a patient character and any needed bystanders. There is no partner medic in the current design; backup arrives only when called. Build controlled floor-to-stair-chair and floor-to-stretcher transfers, plus a secured patient state that follows the carrying device. Test patient mass and balance separately before combining them with the main scene. Add navigation only for NPC behavior needed in the demo.
+Add a patient character and any needed bystanders. There is no partner medic: the paramedic works alone on every call, and backup arrives only when called (maintainer decision). Build controlled floor-to-stair-chair and floor-to-stretcher transfers, plus a secured patient state that follows the carrying device. Test patient mass and balance separately before combining them with the main scene. Add navigation only for NPC behavior needed in the demo.
 
 ### Milestone 13 — Dialogue and history
 
@@ -61,7 +61,18 @@ Add an in-game radio request and clear arrival feedback. Scenario-defined backup
 
 ### Milestone 16 — Ambulance loading and hospital handover (early work in progress)
 
-Add an alignment-checked LOAD action, a short loading animation, and a low-speed ambulance drive to a marked hospital bay. The current prototype now includes loading, town driving, and a stop-in-bay arrival objective. Hospital handover, **MIST** reporting (Mechanism/Medical complaint, Injuries/Illness, Signs, Treatment), and scoring await approved scenario content and clinical review.
+Add a parked ambulance, an alignment-checked LOAD action, and a short loading animation. Fade to a simple hospital bay and let the player wheel the patient to a bed. Use **MIST** for the touch-friendly verbal handover: Mechanism/Medical complaint, Injuries/Illness, Signs, Treatment. Score accuracy against the scenario and event log. Done so far: the parked ambulance, forgiving LOAD, joystick driving with real vehicle physics, and an early road to a hospital bay; stopping in the bay ends the training mission. Hospital handover awaits approved scenario content.
+
+### Milestone 16b — Street details for the drive
+
+The road and hospital exist in an early form (`scripts/world/drive_world.gd`). Add the details that make it read as a real street, keeping the iPad load small (everything tiled or distance-limited so only what is in view is drawn, shared materials, no per-frame scripts on props):
+
+- Street lights along the road and at the corner, with lamp heads that glow (no real lights, to keep rendering cheap).
+- Traffic poles: traffic lights at the corner, stop and give-way signs, speed-limit signs.
+- Garbage cans and bins near the hospital entrance and along a sidewalk.
+- Sidewalks and kerbs along the road; a few low buildings or fences along the way so the roadside is not empty grass.
+- Optional later: parked cars along the road, trees, a second route.
+- Keep the generic, unbranded look; no real hospital or service names.
 
 ### Milestone 17 — Scenario, scoring, and debrief
 

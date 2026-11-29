@@ -1,25 +1,41 @@
 extends Node
 class_name PickupInteractor
 
-## Queues touch-triggered pickup/release requests for the physics tick.
+## What the player is aiming at, and what the action buttons do with it.
+##
+##   - The touch UI calls request_*() when a button is tapped. The request is carried out
+##     on the next physics tick, so it never races the physics engine.
+##   - Only one request is kept at a time; a newer tap replaces an older one.
+##   - get_*_label(), get_status_text() and can_*() tell the UI what each button and the
+##     status panel should say, and whether a button is enabled.
+##   - Aiming at a vehicle offers DRIVE AMBULANCE / CAR / TRUCK; while driving, INTERACT
+##     gets out once stopped and VIEW changes camera (the joystick drives; see
+##     DrivableVehicle).
+## Child of the Player node. See documentation/ARCHITECTURE.md.
 
-enum PendingRequest { NONE, INTERACT, TOSS, PUSH, HEIGHT_TOGGLE }
+enum Request { NONE, INTERACT, TOSS, PUSH, CHANGE_HEIGHT }
 
-@export var bag_interaction_distance: float = 2.8
-@export var stretcher_interaction_distance: float = 5.5
+@export var bag_interaction_distance: float = 2.8       ## m reach for bags, KOLE and the patient
+@export var stretcher_interaction_distance: float = 5.5 ## m reach for the stretcher (maintainer decision)
+@export var vehicle_interaction_distance: float = 4.0 ## m reach to get into a vehicle
 @export_range(0.5, 4.0, 0.1) var maximum_toss_speed: float = 2.8
+
+const PATIENT_AIM_LAYER: int = 2           ## the patient's InteractionArea is on layer 2
+const TOSS_UPWARD_SHARE: float = 0.35      ## gives tosses a slight arc
+const DROP_INHERITED_VELOCITY: float = 0.25 ## share of walking speed a dropped item keeps
 
 var player: PlayerController
 var player_camera: Camera3D
 var hold_point: Node3D
-var held_object: HoldableObject
-var grabbed_stretcher: StretcherController
-var _pending_request: PendingRequest = PendingRequest.NONE
-var _aimed_collider: Object
+var held_object: HoldableObject             ## item in hand, or null
+var grabbed_stretcher: StretcherController   ## stretcher being operated, or null
+
+var _pending_request: Request = Request.NONE
+var _aimed_collider: Object                 ## what the center of the screen points at
 var _aimed_distance: float = INF
 var _training_patient: TrainingPatient
-var _stretcher: StretcherController
-var _ambulance: AmbulanceController
+var _stretcher: StretcherController         ## the scene's stretcher, for patient hints
+var _ambulance: AmbulanceController         ## may be null in scenes without one
 
 
 func _ready() -> void:
@@ -31,74 +47,27 @@ func _ready() -> void:
 	_ambulance = get_tree().get_first_node_in_group("ambulance") as AmbulanceController
 
 
+# ======================================================================================
+# Requests from the touch UI
+# ======================================================================================
+
 func request_interaction() -> void:
-	_pending_request = PendingRequest.INTERACT
+	_pending_request = Request.INTERACT
 
 
 func request_toss() -> void:
 	if is_instance_valid(held_object):
-		_pending_request = PendingRequest.TOSS
+		_pending_request = Request.TOSS
 
 
 func request_push() -> void:
-	if is_instance_valid(grabbed_stretcher):
-		_pending_request = PendingRequest.PUSH
-
-
-func can_change_stretcher_height() -> bool:
-	return (
-		is_instance_valid(grabbed_stretcher)
-		and grabbed_stretcher.can_change_height()
-	)
-
-
-func get_stretcher_height_label() -> String:
-	if is_instance_valid(grabbed_stretcher):
-		return grabbed_stretcher.get_height_action_label()
-	return "LOWER"
+	if is_instance_valid(grabbed_stretcher) and can_push_stretcher():
+		_pending_request = Request.PUSH
 
 
 func request_height_toggle() -> void:
-	if is_instance_valid(grabbed_stretcher) and can_change_stretcher_height():
-		_pending_request = PendingRequest.HEIGHT_TOGGLE
-
-
-func can_push_stretcher() -> bool:
-	return (
-		is_instance_valid(grabbed_stretcher)
-		and grabbed_stretcher.can_push_from_operator(player)
-	)
-
-
-func get_push_label() -> String:
-	if is_instance_valid(grabbed_stretcher) and grabbed_stretcher.is_lowered:
-		return "RAISE TO MOVE"
-	return "PUSH" if can_push_stretcher() else "FACE ALONG TO PUSH"
-
-
-func has_held_object() -> bool:
-	return is_instance_valid(held_object)
-
-
-func is_stretcher_grabbed() -> bool:
-	return is_instance_valid(grabbed_stretcher)
-
-
-func look_control_moves() -> bool:
-	# Keep the right-side pad available for camera orbit while operating the stretcher.
-	return false
-
-
-func get_front_lock_label() -> String:
-	if is_instance_valid(grabbed_stretcher):
-		return grabbed_stretcher.get_front_lock_label()
-	return "FRONT: FREE"
-
-
-func get_rear_lock_label() -> String:
-	if is_instance_valid(grabbed_stretcher):
-		return grabbed_stretcher.get_rear_lock_label()
-	return "REAR: FREE"
+	if can_change_stretcher_height():
+		_pending_request = Request.CHANGE_HEIGHT
 
 
 func toggle_front_caster_lock() -> void:
@@ -111,18 +80,41 @@ func toggle_rear_caster_lock() -> void:
 		grabbed_stretcher.toggle_rear_caster_lock()
 
 
+# ======================================================================================
+# Button labels and states for the touch UI
+# ======================================================================================
+
+func has_held_object() -> bool:
+	return is_instance_valid(held_object)
+
+
+func is_stretcher_grabbed() -> bool:
+	return is_instance_valid(grabbed_stretcher)
+
+
+func is_driving() -> bool:
+	return player.is_driving()
+
+
+## Always false: the right-hand pad orbits the camera while operating the stretcher.
+## (Kept because ui/mobile_controls.gd still checks it.)
+func look_control_moves() -> bool:
+	return false
+
+
+## Text for the main INTERACT button, based on what is held or aimed at.
 func get_action_label() -> String:
-	if is_instance_valid(_ambulance) and _ambulance.is_driver(player):
-		return "EXIT AMBULANCE" if _ambulance.can_exit_vehicle(player) else "STOP TO EXIT"
+	if is_driving():
+		var vehicle := player.driving_vehicle
+		return "EXIT %s" % vehicle.display_name if vehicle.can_stop_driving() else "STOP TO EXIT"
 	if is_instance_valid(held_object):
 		return "DROP ITEM"
 	if is_instance_valid(grabbed_stretcher):
-		if _is_near_ambulance_loading_zone():
+		if is_instance_valid(_ambulance):
 			var load_action := _ambulance.get_load_action_label(grabbed_stretcher)
-			return load_action if not load_action.is_empty() else "CHECK LOAD SETUP"
+			if not load_action.is_empty():
+				return load_action
 		return "RELEASE STRETCHER"
-	if is_instance_valid(_ambulance) and _ambulance.can_enter(player):
-		return "ENTER AMBULANCE"
 	var patient := _get_aimed_patient()
 	if is_instance_valid(patient):
 		if _aimed_distance > bag_interaction_distance:
@@ -132,25 +124,30 @@ func get_action_label() -> String:
 		if not patient.assessment_started:
 			return "ASSESS PATIENT"
 		return patient.get_transfer_hint(_stretcher)
+	var aimed_vehicle := _get_aimed_vehicle()
+	if aimed_vehicle != null:
+		return "DRIVE %s" % aimed_vehicle.display_name
 	return "INTERACT"
 
 
+## Text for the status panel at the top of the screen. Walks through the mission in
+## order: driving, transfer, ambulance loading, then the patient's own text.
 func get_status_text() -> String:
-	if is_instance_valid(_ambulance) and _ambulance.is_driver(player):
-		return _ambulance.get_drive_status()
+	if is_driving():
+		return _get_driving_status_text()
 	if is_instance_valid(_ambulance) and _ambulance.arrived_at_hospital:
-		return "Hospital arrival complete. Mission complete."
+		return "Mission complete. The ambulance is parked in the hospital bay."
 	if is_instance_valid(_training_patient) and _training_patient.is_loading_to_stretcher:
 		return "Transferring the mannequin onto the stretcher..."
 	if is_instance_valid(_stretcher) and _stretcher.is_being_loaded:
 		return "Loading the stretcher into the ambulance..."
 	if is_instance_valid(_stretcher) and _stretcher.is_loaded_in_ambulance:
-		return "Stretcher secured. Drive the ambulance to the hospital bay."
-	if is_instance_valid(grabbed_stretcher) and is_instance_valid(_ambulance):
-		var loading_hint := _ambulance.get_loading_hint(grabbed_stretcher)
-		if not loading_hint.is_empty():
-			return "Ambulance loading: %s" % loading_hint
+		return "Stretcher secured in the ambulance. Aim at the ambulance and tap DRIVE AMBULANCE."
 	if is_instance_valid(_training_patient) and _training_patient.is_loaded:
+		if is_instance_valid(grabbed_stretcher) and is_instance_valid(_ambulance):
+			var loading_hint := _ambulance.get_loading_hint(grabbed_stretcher)
+			if not loading_hint.is_empty():
+				return "Ambulance loading: %s" % loading_hint
 		if is_instance_valid(_stretcher) and _stretcher.is_lowered:
 			return "Mannequin secured. Raise the stretcher deck before transport."
 		return "Mannequin secured. Wheel the stretcher to the ambulance rear."
@@ -177,46 +174,112 @@ func get_status_text() -> String:
 	return "Assessment recorded. %s." % transfer_hint.capitalize()
 
 
+## Speed, gear, camera and where to go. Shown instead of the mission text while driving.
+func _get_driving_status_text() -> String:
+	var vehicle := player.driving_vehicle
+	var speed_line := "DRIVING · %d km/h" % roundi(absf(vehicle.get_speed_kmh()))
+	if vehicle.is_reversing():
+		speed_line += " · REVERSE"
+	speed_line += " · %s" % vehicle.display_name
+	return "%s\nJoystick: up to drive, back to brake or reverse, sideways to steer.\n%s" % [
+		speed_line, vehicle.get_drive_hint()
+	]
+
+
+func get_view_label() -> String:
+	return "VIEW: %s" % player.driving_vehicle.get_camera_view_label() if is_driving() else "VIEW"
+
+
+## VIEW button while driving: CHASE, CAB, OVERHEAD.
+func cycle_vehicle_view() -> void:
+	if is_driving():
+		player.driving_vehicle.cycle_camera_view()
+
+
+func can_change_stretcher_height() -> bool:
+	return is_instance_valid(grabbed_stretcher) and grabbed_stretcher.can_change_height()
+
+
+func get_stretcher_height_label() -> String:
+	if is_instance_valid(grabbed_stretcher):
+		return grabbed_stretcher.get_height_action_label()
+	return "LOWER"
+
+
+## PUSH works as usual, but becomes LOAD STRETCHER when the stretcher is at the
+## ambulance's rear and ready to load (ChatGPT's 2026-11-28 loading fix).
+func can_push_stretcher() -> bool:
+	if not is_instance_valid(grabbed_stretcher):
+		return false
+	if is_instance_valid(_ambulance) and _ambulance.is_ready_to_load(grabbed_stretcher):
+		return true
+	return grabbed_stretcher.can_push_from_operator(player)
+
+
+func get_push_label() -> String:
+	if is_instance_valid(grabbed_stretcher):
+		if is_instance_valid(_ambulance) and _ambulance.is_ready_to_load(grabbed_stretcher):
+			return "LOAD STRETCHER"
+		if grabbed_stretcher.is_lowered:
+			return "RAISE TO MOVE"
+	return "PUSH" if can_push_stretcher() else "FACE ALONG TO PUSH"
+
+
+func get_front_lock_label() -> String:
+	if is_instance_valid(grabbed_stretcher):
+		return grabbed_stretcher.get_front_lock_label()
+	return "FRONT: FREE"
+
+
+func get_rear_lock_label() -> String:
+	if is_instance_valid(grabbed_stretcher):
+		return grabbed_stretcher.get_rear_lock_label()
+	return "REAR: FREE"
+
+
+# ======================================================================================
+# Physics tick: carry out the pending request
+# ======================================================================================
+
 func _physics_process(_delta: float) -> void:
 	_refresh_aim_target()
 	if is_instance_valid(held_object):
 		held_object.follow_hold_point(hold_point.global_transform)
 
 	var request := _pending_request
-	_pending_request = PendingRequest.NONE
+	_pending_request = Request.NONE
 	match request:
-		PendingRequest.HEIGHT_TOGGLE:
+		Request.CHANGE_HEIGHT:
 			if is_instance_valid(grabbed_stretcher):
 				grabbed_stretcher.toggle_height()
-			return
-		PendingRequest.PUSH:
+		Request.PUSH:
 			_push_stretcher()
-			return
-		PendingRequest.TOSS:
+		Request.TOSS:
 			if is_instance_valid(held_object):
 				_toss_held_object()
-			return
-		PendingRequest.INTERACT:
-			pass
-		PendingRequest.NONE:
-			return
+		Request.INTERACT:
+			_interact()
 
-	if is_instance_valid(held_object):
+
+## INTERACT does one thing, in this order: get out of the ambulance (once stopped); drop
+## what is held; while operating the stretcher, LOAD it into the ambulance if ready,
+## otherwise let go; or act on what is aimed at.
+func _interact() -> void:
+	if is_driving():
+		_try_exit_ambulance()
+	elif is_instance_valid(held_object):
 		_release_held_object()
 	elif is_instance_valid(grabbed_stretcher):
-		if _is_near_ambulance_loading_zone():
-			_try_load_stretcher()
+		if _try_load_stretcher():
 			return
 		grabbed_stretcher.release(player)
 		grabbed_stretcher = null
-	elif is_instance_valid(_ambulance) and _ambulance.is_driver(player):
-		_ambulance.exit_vehicle(player)
-	elif is_instance_valid(_ambulance) and _ambulance.can_enter(player):
-		_ambulance.enter_vehicle(player)
 	else:
 		_try_pick_up_object()
 
 
+## Casts a ray from the camera's center up to the stretcher reach, hitting bodies and the
+## patient's interaction area.
 func _refresh_aim_target() -> void:
 	_aimed_collider = null
 	_aimed_distance = INF
@@ -225,7 +288,7 @@ func _refresh_aim_target() -> void:
 	var query := PhysicsRayQueryParameters3D.create(
 		origin,
 		origin + forward * stretcher_interaction_distance,
-		player.collision_mask | 2,
+		player.collision_mask | PATIENT_AIM_LAYER,
 		[player.get_rid()]
 	)
 	query.collide_with_areas = true
@@ -236,6 +299,18 @@ func _refresh_aim_target() -> void:
 	_aimed_distance = origin.distance_to(hit.get("position"))
 
 
+## The vehicle (ambulance, car or truck) if the ray hit it within reach and it can be
+## driven right now.
+func _get_aimed_vehicle() -> DrivableVehicle:
+	if is_instance_valid(held_object) or is_instance_valid(grabbed_stretcher):
+		return null
+	var vehicle := _aimed_collider as DrivableVehicle
+	if vehicle == null or _aimed_distance > vehicle_interaction_distance:
+		return null
+	return vehicle if vehicle.can_start_driving() else null
+
+
+## The patient if the ray hit the patient or any of its child areas.
 func _get_aimed_patient() -> TrainingPatient:
 	if not _aimed_collider is Node:
 		return null
@@ -253,6 +328,7 @@ func _try_pick_up_object() -> void:
 
 	var patient := _get_aimed_patient()
 	if is_instance_valid(patient):
+		# Patients are never picked up: first ASSESS, then TRANSFER when lined up.
 		if _aimed_distance > bag_interaction_distance:
 			return
 		if not patient.assessment_started:
@@ -261,36 +337,38 @@ func _try_pick_up_object() -> void:
 		patient.transfer_to_stretcher(_stretcher)
 		return
 
-	var collider: Object = _aimed_collider
-	if collider is HoldableObject:
+	var vehicle := _get_aimed_vehicle()
+	if vehicle != null:
+		if vehicle.start_driving(player):
+			player.enter_driving_mode(vehicle)
+		return
+
+	if _aimed_collider is HoldableObject:
 		if _aimed_distance <= bag_interaction_distance:
-			held_object = collider as HoldableObject
-			if is_instance_valid(_ambulance) and _ambulance.is_ancestor_of(held_object):
-				held_object.reparent(_ambulance.get_parent(), true)
+			held_object = _aimed_collider as HoldableObject
 			held_object.pick_up(hold_point.global_transform)
-	elif collider is StretcherController:
-		var stretcher := collider as StretcherController
+	elif _aimed_collider is StretcherController:
+		var stretcher := _aimed_collider as StretcherController
 		if _aimed_distance <= stretcher_interaction_distance and stretcher.grab(player):
 			grabbed_stretcher = stretcher
 
 
-func _is_near_ambulance_loading_zone() -> bool:
-	return (
-		is_instance_valid(grabbed_stretcher)
-		and is_instance_valid(_ambulance)
-		and _ambulance.is_near_loading_zone(grabbed_stretcher)
-	)
+## Out of the vehicle, beside the driver's door. Only once it has (nearly) stopped.
+func _try_exit_ambulance() -> void:
+	var vehicle := player.driving_vehicle
+	if vehicle.stop_driving():
+		player.exit_driving_mode(vehicle.get_driver_exit_transform())
 
 
+## LOAD: only when the ambulance says the stretcher is ready at its rear.
 func _try_load_stretcher() -> bool:
 	if not is_instance_valid(grabbed_stretcher) or not is_instance_valid(_ambulance):
 		return false
-	if _ambulance.get_load_action_label(grabbed_stretcher).is_empty():
+	if not _ambulance.is_ready_to_load(grabbed_stretcher):
 		return false
-	var stretcher_to_load := grabbed_stretcher
-	if not _ambulance.load_stretcher(stretcher_to_load):
+	if not _ambulance.load_stretcher(grabbed_stretcher):
 		return false
-	grabbed_stretcher = null
+	grabbed_stretcher = null  # the stretcher released the operator itself
 	return true
 
 
@@ -298,7 +376,10 @@ func _push_stretcher() -> void:
 	if not is_instance_valid(grabbed_stretcher):
 		grabbed_stretcher = null
 		return
-	if not can_push_stretcher():
+	# At the ambulance's rear and ready: PUSH loads instead of pushing away.
+	if _try_load_stretcher():
+		return
+	if not grabbed_stretcher.can_push_from_operator(player):
 		return
 
 	var stretcher_to_push := grabbed_stretcher
@@ -311,7 +392,7 @@ func _release_held_object() -> void:
 		held_object = null
 		return
 
-	held_object.release(hold_point.global_transform, player.velocity * 0.25)
+	held_object.release(hold_point.global_transform, player.velocity * DROP_INHERITED_VELOCITY)
 	held_object = null
 
 
@@ -319,6 +400,6 @@ func _toss_held_object() -> void:
 	var forward := -player_camera.global_basis.z
 	forward.y = 0.0
 	forward = forward.normalized()
-	var toss_velocity := (forward + Vector3.UP * 0.35).normalized() * maximum_toss_speed
+	var toss_velocity := (forward + Vector3.UP * TOSS_UPWARD_SHARE).normalized() * maximum_toss_speed
 	held_object.release(hold_point.global_transform, toss_velocity)
 	held_object = null

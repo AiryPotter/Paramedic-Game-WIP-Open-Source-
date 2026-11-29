@@ -1,26 +1,23 @@
 extends SceneTree
 
-## Runs the QA suite on a computer without opening a window. Not used by the game.
-## Example: godot --headless --fixed-fps 60 --path . --script res://tests/run_qa_headless.gd
+## Runs the QA suite from a computer without opening a window. Not used by the game.
 ##
-## The test suite needs an iPad-sized viewport for touch-layout checks; fixed-fps keeps
-## camera-transition and timing assertions deterministic.
+##   Godot_v4.7.2-stable_win64_console.exe --headless --fixed-fps 60 --path . --script res://tests/run_qa_headless.gd --quit-after 30000
+##
+## Why the extra steps:
+##   - A headless window is only 64 x 64 px, which breaks the touch-zone tests, so the
+##     suite runs inside an iPad-sized SubViewport.
+##   - --fixed-fps 60 makes time pass like a 60 Hz iPad. Without it, frames run as fast
+##     as the computer can go and the camera-transition tests finish too early.
+## Results print as [QA] lines and are saved to user://qa_runner_latest.txt.
 
-const QA_VIEW_SIZE := Vector2i(1366, 1024)
+const IPAD_VIEW_SIZE := Vector2i(1366, 1024)
 
 
 func _initialize() -> void:
-	var test_viewport := SubViewport.new()
-	test_viewport.size = QA_VIEW_SIZE
-	test_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	root.add_child(test_viewport)
+	var holder := SubViewport.new()
+	holder.size = IPAD_VIEW_SIZE
+	holder.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(holder)
 	await process_frame
-
-	var runner_scene := load("res://tests/qa_runner.tscn") as PackedScene
-	var qa_runner := runner_scene.instantiate()
-	qa_runner.connect("suite_completed", _on_suite_completed)
-	test_viewport.add_child(qa_runner)
-
-
-func _on_suite_completed(_passed_count: int, _failed_count: int) -> void:
-	quit()
+	holder.add_child(load("res://tests/qa_runner.tscn").instantiate())

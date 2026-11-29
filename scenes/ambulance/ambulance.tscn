@@ -1,4 +1,4 @@
-[gd_scene load_steps=37 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ambulance/ambulance_controller.gd" id="1_ambulance"]
 
@@ -12,16 +12,10 @@ size = Vector3(2.7, 0.18, 4.8)
 size = Vector3(2.55, 2.25, 0.18)
 
 [sub_resource type="BoxMesh" id="Mesh_cab"]
-size = Vector3(2.7, 1.25, 2.3)
-
-[sub_resource type="BoxMesh" id="Mesh_cab_roof"]
-size = Vector3(2.7, 0.18, 2.3)
-
-[sub_resource type="BoxMesh" id="Mesh_cab_pillar"]
-size = Vector3(0.16, 1.15, 0.16)
+size = Vector3(2.7, 2.2, 2.3)
 
 [sub_resource type="BoxMesh" id="Mesh_window"]
-size = Vector3(2.35, 0.9, 0.07)
+size = Vector3(1.05, 0.58, 0.07)
 
 [sub_resource type="BoxMesh" id="Mesh_side_window"]
 size = Vector3(0.07, 0.62, 0.82)
@@ -41,30 +35,6 @@ size = Vector3(2.75, 0.28, 0.18)
 [sub_resource type="BoxMesh" id="Mesh_rear_light"]
 size = Vector3(0.16, 0.5, 0.1)
 
-[sub_resource type="BoxMesh" id="Mesh_rear_door"]
-size = Vector3(1.24, 2.2, 0.12)
-
-[sub_resource type="BoxMesh" id="Mesh_rear_door_window"]
-size = Vector3(0.78, 0.68, 0.05)
-
-[sub_resource type="BoxMesh" id="Mesh_rear_door_stripe"]
-size = Vector3(0.12, 0.48, 0.05)
-
-[sub_resource type="BoxMesh" id="Mesh_equipment_compartment"]
-size = Vector3(0.12, 1.0, 2.6)
-
-[sub_resource type="BoxMesh" id="Mesh_equipment_shelf"]
-size = Vector3(0.85, 0.1, 2.5)
-
-[sub_resource type="BoxMesh" id="Mesh_roof_lightbar"]
-size = Vector3(0.42, 0.14, 0.24)
-
-[sub_resource type="BoxMesh" id="Mesh_dashboard"]
-size = Vector3(2.2, 0.3, 0.65)
-
-[sub_resource type="BoxShape3D" id="Shape_equipment_shelf"]
-size = Vector3(0.85, 0.1, 2.5)
-
 [sub_resource type="BoxShape3D" id="Shape_side"]
 size = Vector3(0.18, 2.35, 4.7)
 
@@ -76,9 +46,6 @@ size = Vector3(2.55, 2.25, 0.18)
 
 [sub_resource type="BoxShape3D" id="Shape_cab"]
 size = Vector3(2.7, 2.2, 2.3)
-
-[sub_resource type="BoxShape3D" id="Shape_vehicle_base"]
-size = Vector3(2.65, 0.36, 4.7)
 
 [sub_resource type="BoxShape3D" id="Shape_cargo_floor"]
 size = Vector3(2.35, 0.1, 4.6)
@@ -114,11 +81,6 @@ roughness = 0.06
 albedo_color = Color(0.045, 0.06, 0.07, 1)
 roughness = 0.82
 
-[sub_resource type="StandardMaterial3D" id="Material_windshield"]
-transparency = 1
-albedo_color = Color(0.52, 0.73, 0.82, 0.24)
-roughness = 0.18
-
 [sub_resource type="StandardMaterial3D" id="Material_red"]
 albedo_color = Color(0.86, 0.1, 0.08, 1)
 roughness = 0.25
@@ -126,306 +88,232 @@ emission_enabled = true
 emission = Color(0.86, 0.1, 0.08, 1)
 emission_energy_multiplier = 0.8
 
-[node name="Ambulance" type="CharacterBody3D" groups=["ambulance"]]
+[node name="Ambulance" type="VehicleBody3D" groups=["ambulance"]]
+mass = 3200.0
+center_of_mass_mode = 1
+center_of_mass = Vector3(0, 0.55, -1.15)
+can_sleep = false
 script = ExtResource("1_ambulance")
+display_name = "AMBULANCE"
 
-[node name="DriverSeat" type="Marker3D" parent="."]
-position = Vector3(0, 1.25, -3.4)
-
-[node name="DriverEntryMarker" type="Marker3D" parent="."]
-position = Vector3(1.75, 0, -3.5)
-
-[node name="DriverExitMarker" type="Marker3D" parent="."]
-position = Vector3(2.05, 0, -3.45)
-
-[node name="DriverCamera" type="Camera3D" parent="."]
-position = Vector3(0, 1.7, -3.25)
-cull_mask = 3
-current = false
-fov = 82.0
-
-[node name="ChaseCamera" type="Camera3D" parent="."]
-position = Vector3(0, 4.4, 9.0)
-rotation = Vector3(-0.36, 0, 0)
-cull_mask = 3
-current = false
-fov = 78.0
-
-[node name="OverheadCamera" type="Camera3D" parent="."]
-position = Vector3(0, 13.0, 1.0)
-rotation = Vector3(-1.3, 0, 0)
-cull_mask = 3
-current = false
-fov = 75.0
-
-[node name="VehicleBaseCollision" type="CollisionShape3D" parent="."]
-position = Vector3(0, 0.18, -2.6)
-shape = SubResource("Shape_vehicle_base")
+[node name="Body" type="Node3D" parent="."]
+position = Vector3(0, 0.3, 0)
 
 [node name="CargoFloorCollision" type="CollisionShape3D" parent="."]
-position = Vector3(0, 0.05, 0)
+position = Vector3(0, 0.3, 0)
 shape = SubResource("Shape_cargo_floor")
 
+
 [node name="LeftWallCollision" type="CollisionShape3D" parent="."]
-position = Vector3(-1.25, 1.22, -0.05)
+position = Vector3(-1.25, 1.52, -0.05)
 shape = SubResource("Shape_side")
+
 
 [node name="RightWallCollision" type="CollisionShape3D" parent="."]
-position = Vector3(1.25, 1.22, -0.05)
+position = Vector3(1.25, 1.52, -0.05)
 shape = SubResource("Shape_side")
 
+
 [node name="RoofCollision" type="CollisionShape3D" parent="."]
-position = Vector3(0, 2.42, -0.05)
+position = Vector3(0, 2.72, -0.05)
 shape = SubResource("Shape_roof")
 
+
 [node name="FrontBulkheadCollision" type="CollisionShape3D" parent="."]
-position = Vector3(0, 1.12, -2.34)
+position = Vector3(0, 1.42, -2.34)
 shape = SubResource("Shape_front_wall")
 
+
 [node name="CabCollision" type="CollisionShape3D" parent="."]
-position = Vector3(0, 1.12, -3.55)
+position = Vector3(0, 1.42, -3.55)
 shape = SubResource("Shape_cab")
 
-[node name="EquipmentShelfCollision" type="CollisionShape3D" parent="."]
-position = Vector3(1.72, 1.25, 0.9)
-shape = SubResource("Shape_equipment_shelf")
 
-[node name="CargoFloor" type="MeshInstance3D" parent="."]
+[node name="CargoFloor" type="MeshInstance3D" parent="Body"]
 position = Vector3(0, 0, 0)
 mesh = SubResource("Mesh_cargo_floor")
 material_override = SubResource("Material_dark")
 
-[node name="LeftCargoWall" type="MeshInstance3D" parent="."]
+
+[node name="LeftCargoWall" type="MeshInstance3D" parent="Body"]
 position = Vector3(-1.25, 1.22, -0.05)
 mesh = SubResource("Mesh_side")
 material_override = SubResource("Material_white")
 
-[node name="RightCargoWall" type="MeshInstance3D" parent="."]
+
+[node name="RightCargoWall" type="MeshInstance3D" parent="Body"]
 position = Vector3(1.25, 1.22, -0.05)
 mesh = SubResource("Mesh_side")
 material_override = SubResource("Material_white")
 
-[node name="CargoRoof" type="MeshInstance3D" parent="."]
+
+[node name="CargoRoof" type="MeshInstance3D" parent="Body"]
 position = Vector3(0, 2.42, -0.05)
 mesh = SubResource("Mesh_roof")
 material_override = SubResource("Material_white")
 
-[node name="FrontBulkhead" type="MeshInstance3D" parent="."]
+
+[node name="FrontBulkhead" type="MeshInstance3D" parent="Body"]
 position = Vector3(0, 1.12, -2.34)
 mesh = SubResource("Mesh_front_wall")
 material_override = SubResource("Material_white")
 
-[node name="CabBody" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.625, -3.55)
-layers = 2
+
+[node name="CabBody" type="MeshInstance3D" parent="Body"]
+position = Vector3(0, 1.12, -3.55)
 mesh = SubResource("Mesh_cab")
 material_override = SubResource("Material_white")
 
-[node name="CabRoof" type="MeshInstance3D" parent="."]
-position = Vector3(0, 2.17, -3.55)
-layers = 2
-mesh = SubResource("Mesh_cab_roof")
-material_override = SubResource("Material_white")
 
-[node name="CabPillarFrontLeft" type="MeshInstance3D" parent="."]
-position = Vector3(-1.25, 1.56, -4.62)
-layers = 2
-mesh = SubResource("Mesh_cab_pillar")
-material_override = SubResource("Material_white")
-
-[node name="CabPillarFrontRight" type="MeshInstance3D" parent="."]
-position = Vector3(1.25, 1.56, -4.62)
-layers = 2
-mesh = SubResource("Mesh_cab_pillar")
-material_override = SubResource("Material_white")
-
-[node name="CabPillarRearLeft" type="MeshInstance3D" parent="."]
-position = Vector3(-1.25, 1.56, -2.48)
-layers = 2
-mesh = SubResource("Mesh_cab_pillar")
-material_override = SubResource("Material_white")
-
-[node name="CabPillarRearRight" type="MeshInstance3D" parent="."]
-position = Vector3(1.25, 1.56, -2.48)
-layers = 2
-mesh = SubResource("Mesh_cab_pillar")
-material_override = SubResource("Material_white")
-
-[node name="Dashboard" type="MeshInstance3D" parent="."]
-position = Vector3(0, 1.12, -4.0)
-mesh = SubResource("Mesh_dashboard")
-material_override = SubResource("Material_dark")
-
-[node name="Windshield" type="MeshInstance3D" parent="."]
+[node name="Windshield" type="MeshInstance3D" parent="Body"]
+layers = 1024
 position = Vector3(0, 1.7, -4.72)
-layers = 2
 mesh = SubResource("Mesh_window")
-material_override = SubResource("Material_windshield")
+material_override = SubResource("Material_glass")
 
-[node name="SideWindowLeft" type="MeshInstance3D" parent="."]
+
+[node name="SideWindowLeft" type="MeshInstance3D" parent="Body"]
+layers = 1024
 position = Vector3(-1.36, 1.72, -3.55)
-layers = 2
 mesh = SubResource("Mesh_side_window")
-material_override = SubResource("Material_windshield")
+material_override = SubResource("Material_glass")
 
-[node name="SideWindowRight" type="MeshInstance3D" parent="."]
+
+[node name="SideWindowRight" type="MeshInstance3D" parent="Body"]
+layers = 1024
 position = Vector3(1.36, 1.72, -3.55)
-layers = 2
 mesh = SubResource("Mesh_side_window")
-material_override = SubResource("Material_windshield")
+material_override = SubResource("Material_glass")
 
-[node name="BlueStripeLeft" type="MeshInstance3D" parent="."]
+
+[node name="BlueStripeLeft" type="MeshInstance3D" parent="Body"]
 position = Vector3(-1.36, 1.0, -0.05)
 mesh = SubResource("Mesh_blue_stripe")
 material_override = SubResource("Material_blue")
 
-[node name="BlueStripeRight" type="MeshInstance3D" parent="."]
+
+[node name="BlueStripeRight" type="MeshInstance3D" parent="Body"]
 position = Vector3(1.36, 1.0, -0.05)
 mesh = SubResource("Mesh_blue_stripe")
 material_override = SubResource("Material_blue")
 
-[node name="OpenEquipmentCompartment" type="MeshInstance3D" parent="."]
-position = Vector3(1.36, 1.4, 0.9)
-mesh = SubResource("Mesh_equipment_compartment")
-material_override = SubResource("Material_dark")
 
-[node name="EquipmentShelf" type="MeshInstance3D" parent="."]
-position = Vector3(1.72, 1.25, 0.9)
-mesh = SubResource("Mesh_equipment_shelf")
-material_override = SubResource("Material_dark")
-
-[node name="EquipmentLabel" type="Label3D" parent="."]
-position = Vector3(1.44, 1.94, 0.9)
-rotation = Vector3(0, 1.5708, 0)
-text = "EQUIPMENT"
-font_size = 20
-pixel_size = 0.004
-modulate = Color(0.8, 0.9, 0.93, 1)
-
-[node name="AmbulanceSideLabel" type="Label3D" parent="."]
-position = Vector3(1.38, 1.66, -0.1)
-rotation = Vector3(0, 1.5708, 0)
-text = "AMBULANCE"
-font_size = 26
-pixel_size = 0.004
-modulate = Color(0.08, 0.34, 0.57, 1)
-
-[node name="RoofLightRed" type="MeshInstance3D" parent="."]
-position = Vector3(-0.26, 2.34, -3.55)
-mesh = SubResource("Mesh_roof_lightbar")
-material_override = SubResource("Material_red")
-
-[node name="RoofLightBlue" type="MeshInstance3D" parent="."]
-position = Vector3(0.26, 2.34, -3.55)
-mesh = SubResource("Mesh_roof_lightbar")
-material_override = SubResource("Material_blue")
-
-[node name="RearBumper" type="MeshInstance3D" parent="."]
+[node name="RearBumper" type="MeshInstance3D" parent="Body"]
 position = Vector3(0, 0.18, 2.38)
 mesh = SubResource("Mesh_rear_bumper")
 material_override = SubResource("Material_dark")
 
-[node name="LoadingRamp" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.02, 3.0)
+
+[node name="LoadingRamp" type="MeshInstance3D" parent="Body"]
+position = Vector3(0, -0.15, 2.98)
+rotation = Vector3(0.26, 0, 0)
 mesh = SubResource("Mesh_ramp")
 material_override = SubResource("Material_dark")
 
-[node name="RearLightLeft" type="MeshInstance3D" parent="."]
+
+[node name="RearLightLeft" type="MeshInstance3D" parent="Body"]
 position = Vector3(-1.0, 1.6, 2.42)
 mesh = SubResource("Mesh_rear_light")
 material_override = SubResource("Material_red")
 
-[node name="RearLightRight" type="MeshInstance3D" parent="."]
+
+[node name="RearLightRight" type="MeshInstance3D" parent="Body"]
 position = Vector3(1.0, 1.6, 2.42)
 mesh = SubResource("Mesh_rear_light")
 material_override = SubResource("Material_red")
 
-[node name="RearDoorLeftHinge" type="Node3D" parent="."]
-position = Vector3(-1.2, 0, 2.3)
-rotation = Vector3(0, -1.35, 0)
-
-[node name="DoorPanel" type="MeshInstance3D" parent="RearDoorLeftHinge"]
-position = Vector3(0.62, 1.12, 0)
-mesh = SubResource("Mesh_rear_door")
-material_override = SubResource("Material_white")
-
-[node name="DoorWindow" type="MeshInstance3D" parent="RearDoorLeftHinge"]
-position = Vector3(0.62, 1.62, 0.075)
-mesh = SubResource("Mesh_rear_door_window")
-material_override = SubResource("Material_glass")
-
-[node name="DoorStripe" type="MeshInstance3D" parent="RearDoorLeftHinge"]
-position = Vector3(0.17, 1.12, 0.075)
-mesh = SubResource("Mesh_rear_door_stripe")
-material_override = SubResource("Material_blue")
-
-[node name="RearDoorRightHinge" type="Node3D" parent="."]
-position = Vector3(1.2, 0, 2.3)
-rotation = Vector3(0, 1.35, 0)
-
-[node name="DoorPanel" type="MeshInstance3D" parent="RearDoorRightHinge"]
-position = Vector3(-0.62, 1.12, 0)
-mesh = SubResource("Mesh_rear_door")
-material_override = SubResource("Material_white")
-
-[node name="DoorWindow" type="MeshInstance3D" parent="RearDoorRightHinge"]
-position = Vector3(-0.62, 1.62, 0.075)
-mesh = SubResource("Mesh_rear_door_window")
-material_override = SubResource("Material_glass")
-
-[node name="DoorStripe" type="MeshInstance3D" parent="RearDoorRightHinge"]
-position = Vector3(-0.17, 1.12, 0.075)
-mesh = SubResource("Mesh_rear_door_stripe")
-material_override = SubResource("Material_blue")
-
-[node name="FrontLeftWheelPivot" type="Node3D" parent="."]
-position = Vector3(-1.36, 0.38, -3.55)
-
-[node name="FrontLeftWheelSpin" type="Node3D" parent="FrontLeftWheelPivot"]
-
-[node name="TireFrontLeft" type="MeshInstance3D" parent="FrontLeftWheelPivot/FrontLeftWheelSpin"]
-rotation = Vector3(0, 0, 1.5708)
-mesh = SubResource("Mesh_tire")
-material_override = SubResource("Material_dark")
-
-[node name="FrontRightWheelPivot" type="Node3D" parent="."]
-position = Vector3(1.36, 0.38, -3.55)
-
-[node name="FrontRightWheelSpin" type="Node3D" parent="FrontRightWheelPivot"]
-
-[node name="TireFrontRight" type="MeshInstance3D" parent="FrontRightWheelPivot/FrontRightWheelSpin"]
-rotation = Vector3(0, 0, 1.5708)
-mesh = SubResource("Mesh_tire")
-material_override = SubResource("Material_dark")
-
-[node name="RearLeftWheelPivot" type="Node3D" parent="."]
-position = Vector3(-1.36, 0.38, 1.25)
-
-[node name="RearLeftWheelSpin" type="Node3D" parent="RearLeftWheelPivot"]
-
-[node name="TireRearLeft" type="MeshInstance3D" parent="RearLeftWheelPivot/RearLeftWheelSpin"]
-rotation = Vector3(0, 0, 1.5708)
-mesh = SubResource("Mesh_tire")
-material_override = SubResource("Material_dark")
-
-[node name="RearRightWheelPivot" type="Node3D" parent="."]
-position = Vector3(1.36, 0.38, 1.25)
-
-[node name="RearRightWheelSpin" type="Node3D" parent="RearRightWheelPivot"]
-
-[node name="TireRearRight" type="MeshInstance3D" parent="RearRightWheelPivot/RearRightWheelSpin"]
-rotation = Vector3(0, 0, 1.5708)
-mesh = SubResource("Mesh_tire")
-material_override = SubResource("Material_dark")
 
 [node name="LoadZone" type="Area3D" parent="."]
 collision_layer = 0
 collision_mask = 1
 monitorable = false
 
+
 [node name="CollisionShape" type="CollisionShape3D" parent="LoadZone"]
 position = Vector3(0, 0.9, 3.25)
 shape = SubResource("Shape_load_zone")
 
+
 [node name="CargoPose" type="Marker3D" parent="."]
-position = Vector3(0, 0.05, -0.35)
+position = Vector3(0, 0.35, -0.35)
+
+[node name="WheelLeftFront" type="VehicleWheel3D" parent="."]
+position = Vector3(-1.36, 0.55, -3.55)
+use_as_traction = false
+use_as_steering = true
+wheel_roll_influence = 0.35
+wheel_radius = 0.38
+wheel_rest_length = 0.2
+wheel_friction_slip = 4.0
+suspension_travel = 0.2
+suspension_stiffness = 40.0
+suspension_max_force = 30000.0
+damping_compression = 0.9
+damping_relaxation = 1.1
+
+[node name="Tire" type="MeshInstance3D" parent="WheelLeftFront"]
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("Mesh_tire")
+material_override = SubResource("Material_dark")
+
+[node name="WheelLeftRear" type="VehicleWheel3D" parent="."]
+position = Vector3(-1.36, 0.55, 1.25)
+use_as_traction = true
+use_as_steering = false
+wheel_roll_influence = 0.35
+wheel_radius = 0.38
+wheel_rest_length = 0.2
+wheel_friction_slip = 4.0
+suspension_travel = 0.2
+suspension_stiffness = 40.0
+suspension_max_force = 30000.0
+damping_compression = 0.9
+damping_relaxation = 1.1
+
+[node name="Tire" type="MeshInstance3D" parent="WheelLeftRear"]
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("Mesh_tire")
+material_override = SubResource("Material_dark")
+
+[node name="WheelRightFront" type="VehicleWheel3D" parent="."]
+position = Vector3(1.36, 0.55, -3.55)
+use_as_traction = false
+use_as_steering = true
+wheel_roll_influence = 0.35
+wheel_radius = 0.38
+wheel_rest_length = 0.2
+wheel_friction_slip = 4.0
+suspension_travel = 0.2
+suspension_stiffness = 40.0
+suspension_max_force = 30000.0
+damping_compression = 0.9
+damping_relaxation = 1.1
+
+[node name="Tire" type="MeshInstance3D" parent="WheelRightFront"]
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("Mesh_tire")
+material_override = SubResource("Material_dark")
+
+[node name="WheelRightRear" type="VehicleWheel3D" parent="."]
+position = Vector3(1.36, 0.55, 1.25)
+use_as_traction = true
+use_as_steering = false
+wheel_roll_influence = 0.35
+wheel_radius = 0.38
+wheel_rest_length = 0.2
+wheel_friction_slip = 4.0
+suspension_travel = 0.2
+suspension_stiffness = 40.0
+suspension_max_force = 30000.0
+damping_compression = 0.9
+damping_relaxation = 1.1
+
+[node name="Tire" type="MeshInstance3D" parent="WheelRightRear"]
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("Mesh_tire")
+material_override = SubResource("Material_dark")
+
+[node name="DriveCamera" type="Camera3D" parent="."]
+top_level = true
+fov = 70.0
+far = 320.0

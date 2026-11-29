@@ -12,8 +12,8 @@
 [ext_resource type="PackedScene" path="res://scenes/props/pickup_truck.tscn" id="10_pickup_truck"]
 [ext_resource type="PackedScene" path="res://scenes/props/bystander.tscn" id="11_bystander"]
 [ext_resource type="PackedScene" path="res://scenes/ambulance/ambulance.tscn" id="12_ambulance"]
-[ext_resource type="PackedScene" path="res://scenes/driving/town_driving_map.tscn" id="13_town_map"]
-[ext_resource type="Shader" path="res://shaders/training_ground.gdshader" id="14_ground_shader"]
+[ext_resource type="Shader" path="res://shaders/training_ground.gdshader" id="13_ground_shader"]
+[ext_resource type="Script" path="res://scripts/world/drive_world.gd" id="14_drive_world"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_training"]
 sky_top_color = Color(0.26, 0.5, 0.82, 1)
@@ -50,14 +50,13 @@ adjustment_enabled = true
 adjustment_saturation = 1.1
 
 [sub_resource type="ShaderMaterial" id="Material_floor"]
-shader = ExtResource("14_ground_shader")
-shader_parameter/lot_half_size = 60.0
+shader = ExtResource("13_ground_shader")
 
 [sub_resource type="BoxMesh" id="BoxMesh_floor"]
-size = Vector3(120, 0.2, 120)
+size = Vector3(24, 0.2, 24)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
-size = Vector3(120, 0.2, 120)
+size = Vector3(24, 0.2, 24)
 
 [sub_resource type="CapsuleMesh" id="CapsuleMesh_player"]
 radius = 0.35
@@ -91,36 +90,40 @@ mesh = SubResource("BoxMesh_floor")
 [node name="FloorCollision" type="CollisionShape3D" parent="TrainingFloor" unique_id=330492314]
 shape = SubResource("BoxShape3D_floor")
 
-[node name="TownDrivingMap" parent="." instance=ExtResource("13_town_map")]
+[node name="DriveWorld" type="Node3D" parent="."]
+script = ExtResource("14_drive_world")
 
-[node name="PickupTruck" parent="." unique_id=1665562520 instance=ExtResource("10_pickup_truck")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, -2)
+[node name="PickupTruck" parent="." instance=ExtResource("10_pickup_truck")]
+position = Vector3(-3, 0, -2)
 
-[node name="TrainingCar" parent="." unique_id=1153686878 instance=ExtResource("9_training_car")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, -4)
-
-[node name="BystanderNorthWest" parent="." unique_id=1055851690 instance=ExtResource("11_bystander")]
-transform = Transform3D(-0.58850116, 0, -0.80849636, 0, 1, 0, 0.80849636, 0, -0.58850116, -8, 0, -6)
-
-[node name="BystanderNorthEast" parent="." unique_id=226750496 instance=ExtResource("11_bystander")]
-transform = Transform3D(-0.58850116, 0, 0.80849636, 0, 1, 0, -0.80849636, 0, -0.58850116, 8, 0, -6)
-shirt_color = Color(0.68, 0.32, 0.16, 1)
-
-[node name="BystanderSouthWest" parent="." unique_id=1617991596 instance=ExtResource("11_bystander")]
-transform = Transform3D(0.5403023, 0, -0.84147096, 0, 1, 0, 0.84147096, 0, 0.5403023, -8, 0, 6)
-shirt_color = Color(0.24, 0.48, 0.28, 1)
-
-[node name="BystanderSouthEast" parent="." unique_id=1729906477 instance=ExtResource("11_bystander")]
-transform = Transform3D(0.5403023, 0, 0.84147096, 0, 1, 0, -0.84147096, 0, 0.5403023, 8, 0, 6)
-shirt_color = Color(0.56, 0.42, 0.2, 1)
+[node name="TrainingCar" parent="." instance=ExtResource("9_training_car")]
+position = Vector3(3, 0, -4)
 
 [node name="Ambulance" parent="." instance=ExtResource("12_ambulance")]
-position = Vector3(3, 0, 7.2)
-rotation = Vector3(0, 3.1415927, 0)
+position = Vector3(0, 0, -7)
+
+[node name="BystanderNorthWest" parent="." instance=ExtResource("11_bystander")]
+position = Vector3(-8, 0, -6)
+rotation = Vector3(0, -2.2, 0)
+shirt_color = Color(0.18, 0.42, 0.58, 1)
+
+[node name="BystanderNorthEast" parent="." instance=ExtResource("11_bystander")]
+position = Vector3(8, 0, -6)
+rotation = Vector3(0, 2.2, 0)
+shirt_color = Color(0.68, 0.32, 0.16, 1)
+
+[node name="BystanderSouthWest" parent="." instance=ExtResource("11_bystander")]
+position = Vector3(-8, 0, 6)
+rotation = Vector3(0, -1.0, 0)
+shirt_color = Color(0.24, 0.48, 0.28, 1)
+
+[node name="BystanderSouthEast" parent="." instance=ExtResource("11_bystander")]
+position = Vector3(8, 0, 6)
+rotation = Vector3(0, 1.0, 0)
+shirt_color = Color(0.56, 0.42, 0.2, 1)
 
 [node name="Player" type="CharacterBody3D" parent="." unique_id=1115007235]
-position = Vector3(0, 0, 5.6)
-rotation = Vector3(0, -1.35, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5)
 script = ExtResource("1_player")
 
 [node name="BodyMesh" type="MeshInstance3D" parent="Player" unique_id=380245770]
@@ -133,9 +136,9 @@ shape = SubResource("CapsuleShape3D_player")
 
 [node name="Camera3D" type="Camera3D" parent="Player" unique_id=1297847111]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
-cull_mask = 3
 current = true
 fov = 85.0
+far = 320.0
 
 [node name="HoldPoint" type="Marker3D" parent="Player/Camera3D" unique_id=381189203]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, -1.35)
@@ -143,19 +146,16 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, -1.35)
 [node name="Interactor" type="Node" parent="Player" unique_id=636061588]
 script = ExtResource("4_pickup_interactor")
 
-[node name="PrimaryBag" parent="Ambulance" unique_id=2092615659 instance=ExtResource("3_primary_bag")]
-position = Vector3(1.88, 1.48, 1.6)
-rotation = Vector3(0, 1.5708, 0)
+[node name="PrimaryBag" parent="." unique_id=2092615659 instance=ExtResource("3_primary_bag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.23, 2.7)
 pad_resting_height = 0.3
 
-[node name="SecondaryBag" parent="Ambulance" unique_id=1276071056 instance=ExtResource("5_secondary_bag")]
-position = Vector3(1.88, 1.44, 0.8)
-rotation = Vector3(0, 1.5708, 0)
+[node name="SecondaryBag" parent="." unique_id=1276071056 instance=ExtResource("5_secondary_bag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.19, 2.7)
 pad_resting_height = 0.3
 
-[node name="KOLEDefibrillator" parent="Ambulance" unique_id=751403149 instance=ExtResource("7_defibrillator")]
-position = Vector3(1.88, 1.4, 0)
-rotation = Vector3(0, 1.5708, 0)
+[node name="KOLEDefibrillator" parent="." unique_id=751403149 instance=ExtResource("7_defibrillator")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.16, 2.7)
 
 [node name="Stretcher" parent="." unique_id=314406897 instance=ExtResource("6_stretcher")]
 
