@@ -76,11 +76,19 @@ The road and hospital (`scripts/world/drive_world.gd`) now have the first low-co
 
 ### Milestone 17 — Scenario, scoring, and debrief
 
-Build one complete scenario from approved content. Score the event log for scene safety, assessment, appropriate actions and timing, backup requests, stretcher handling, and handover. Explain each score with a short reason and save results locally. Since students share the maintainer's iPad, ask for a student name or ID before each call and provide a results history for the instructor.
+Build one complete scenario from approved content. Score the event log for scene safety, assessment, appropriate actions and timing, backup requests, stretcher handling, and handover. Explain each score with a short reason. Maintainer decision (2026-11-28): no student names or IDs and nothing saved; the debrief is for the current session only. Until protocols are approved, score only non-clinical parts (handling, loading, driving, timing) and label clinical categories as not yet scored.
 
 ### Milestone 18 — Polish and demo build
 
 Add licensed/CC0 audio and visuals, a short control tutorial, subtitles and adjustable text size, and performance testing on the target iPad. Complete third-party notices before adding borrowed assets or code. Playtest with a small number of students. The first demo runs on the maintainer's iPad in Xogot; make it launch cleanly to a main menu and hide debug tools. TestFlight distribution can come later.
+
+### Milestone 19 — Instructor spectator view
+
+An instructor watches the running scenario from their own free-fly camera, invisible and without collisions, first as a picture-in-picture view on the same iPad. Built as the framework from `claude_suggestions/2026-11-28-spectator-and-player-two-design.md`, so the view can later move to a second device and become a playable Player Two.
+
+### Milestone 20 — Siren, emergency lights, and traffic
+
+A SIREN control while driving the ambulance: flashing roof lights (glowing meshes, no real-time lights) and a generated siren sound. A few simple traffic cars loop the town streets and pull over for the ambulance when its siren is on, then carry on. Siren use is logged for the debrief.
 
 ## Dependency order
 

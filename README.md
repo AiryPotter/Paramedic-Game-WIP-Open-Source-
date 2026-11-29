@@ -135,6 +135,8 @@ Key documents:
 | 16b | Street details for the drive: street lights, traffic poles, bins, sidewalks |
 | 17 | Full scenario, scoring and debrief |
 | 18 | Polish and a demo build that runs on the maintainer's iPad |
+| 19 | Instructor spectator view (framework for a future Player Two) |
+| 20 | Siren, emergency lights, and traffic that pulls over |
 
 ## Contributing
 
