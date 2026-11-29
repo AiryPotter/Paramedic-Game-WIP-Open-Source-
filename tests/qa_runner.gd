@@ -164,6 +164,11 @@ func _run_suite() -> void:
 	await _test_car_and_truck_driving()
 	_test_town_map()
 	_test_street_details()
+	# The hospital interior is its own scene: unload the training lot first (keep last).
+	_main.queue_free()
+	_main = null
+	await get_tree().process_frame
+	await _test_hospital_handover()
 
 	_results.append("MANUAL: Real multitouch, app-switch recovery, visual feel, and Xogot-level black-screen behavior still need an iPad check.")
 	await _finish_suite()
@@ -930,6 +935,13 @@ func _test_ambulance_driving() -> void:
 	ambulance.angular_velocity = Vector3.ZERO
 	await _wait_physics_frames(30)
 	var arrived := bool(ambulance.get("arrived_at_hospital"))
+	await _wait_physics_frames(20)
+	var transition_requests := int(_main.get_node("DriveWorld").get("hospital_transition_requests"))
+	_record(
+		"Hospital arrival asks for the hospital scene exactly once",
+		transition_requests == 1,
+		"%d request(s); inside the QA runner the scene does not change." % transition_requests
+	)
 	await get_tree().process_frame
 	_record(
 		"Stopping in the hospital bay completes the mission",
@@ -1061,6 +1073,44 @@ func _test_ambulance_details() -> void:
 		outer_tires == 2 and badge != null and badge.text == "MORD" and width > 2.8,
 		"%d outer rear tires; body %.2f m wide." % [outer_tires, width]
 	)
+
+
+## Milestone 16: the hospital interior plays the handover, shows the MIST panel with
+## placeholders (no approved content yet), and CONTINUE completes the handover.
+func _test_hospital_handover() -> void:
+	var packed := load("res://scenes/hospital/hospital_interior.tscn") as PackedScene
+	var hospital := packed.instantiate() as Node3D
+	add_child(hospital)
+	var reached := false
+	for _frame in range(420):
+		await get_tree().process_frame
+		if str(hospital.get("stage")) == "handover":
+			reached = true
+			break
+	var mist_panel := hospital.get("mist_panel") as Control
+	var placeholders := 0
+	for label in mist_panel.find_children("*", "Label", true, false):
+		if (label as Label).text == "Awaiting approved scenario content.":
+			placeholders += 1
+	_record(
+		"Hospital handover: stretcher in, mannequin to bed, MIST panel with placeholders",
+		reached and mist_panel.visible and placeholders == 4,
+		"%d of 4 MIST rows show the placeholder." % placeholders
+	)
+	var continue_button := mist_panel.find_child("ContinueButton", true, false) as Button
+	continue_button.emit_signal("pressed")
+	await get_tree().process_frame
+	var end_panel := hospital.get("end_panel") as Control
+	var handed_over := GameState.get_event_log().any(func(entry: Dictionary) -> bool: return entry["event"] == "handover_completed")
+	_record(
+		"CONTINUE completes the handover; RESTART and MAIN MENU offered",
+		end_panel.visible and handed_over
+		and end_panel.find_child("RestartButton", true, false) != null
+		and end_panel.find_child("MenuButton", true, false) != null,
+		""
+	)
+	hospital.queue_free()
+	await get_tree().process_frame
 
 
 ## The parked car and truck use the same vehicle code as the ambulance.

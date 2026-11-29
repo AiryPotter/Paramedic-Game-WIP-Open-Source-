@@ -12,3 +12,7 @@ class_name ScenarioDefinition
 @export var objective_event_names: PackedStringArray = PackedStringArray()
 @export var hazards: PackedStringArray = PackedStringArray()
 @export var scoring_criteria: Dictionary = {}
+## Hospital handover report, keyed "M", "I", "S", "T" (Mechanism / medical complaint,
+## Injuries / illness, Signs, Treatment). Empty until approved scenario content exists;
+## the handover screen then shows a clear placeholder instead.
+@export var handover_mist: Dictionary = {}

@@ -86,6 +86,21 @@ func _physics_process(_delta: float) -> void:
 		_arrival_recorded = true
 		ambulance.arrived_at_hospital = true
 		GameState.record_event("ambulance_arrived_at_hospital")
+		_request_hospital_transition()
+
+
+## Milestone 16: a moment to read "Mission complete", then fade into the hospital
+## interior. Only when this world is the running game (not inside the QA runner, which
+## counts the request instead).
+var hospital_transition_requests: int = 0
+const ARRIVAL_PAUSE: float = 2.0
+
+
+func _request_hospital_transition() -> void:
+	hospital_transition_requests += 1
+	if get_tree().current_scene != owner:
+		return
+	get_tree().create_timer(ARRIVAL_PAUSE).timeout.connect(GameState.go_to_hospital)
 
 
 func is_in_hospital_bay(world_position: Vector3) -> bool:

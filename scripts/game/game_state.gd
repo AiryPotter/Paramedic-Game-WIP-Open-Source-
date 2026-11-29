@@ -3,6 +3,8 @@ extends Node
 ## Small session state and event log for the first playable scenario.
 
 const SETTINGS_PATH := "user://settings.cfg"
+const TRAINING_SCENE_PATH := "res://scenes/main/main.tscn"
+const HOSPITAL_SCENE_PATH := "res://scenes/hospital/hospital_interior.tscn"
 const DEFAULT_MOVE_JOYSTICK_POSITION := Vector2(0.09, 0.67)
 const DEFAULT_LOOK_JOYSTICK_POSITION := Vector2(0.91, 0.67)
 const LEGACY_MOVE_JOYSTICK_POSITION := Vector2(0.09, 0.88)
@@ -84,11 +86,17 @@ func toggle_pause() -> void:
 	set_paused(not get_tree().paused)
 
 
+## Always back to the training lot, even from the hospital interior.
 func restart_scenario() -> void:
-	if active_scenario == null:
-		return
-	start_scenario(active_scenario)
-	get_tree().reload_current_scene()
+	if active_scenario != null:
+		start_scenario(active_scenario)
+	set_paused(false)
+	get_tree().change_scene_to_file(TRAINING_SCENE_PATH)
+
+
+## Milestone 16: after arriving in the hospital bay, fade into the hospital interior.
+func go_to_hospital() -> void:
+	ScreenFade.transition_to(HOSPITAL_SCENE_PATH)
 
 
 func return_to_menu() -> void:
