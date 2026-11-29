@@ -11,7 +11,8 @@ class_name PlayerController
 
 var movement_input: Vector2 = Vector2.ZERO
 var look_movement_input: Vector2 = Vector2.ZERO
-var grabbed_stretcher: RigidBody3D
+var grabbed_stretcher: StretcherController
+var driven_vehicle: AmbulanceController
 var _camera_tween: Tween
 var _camera_transitioning: bool = false
 var _walk_camera_saved: bool = false
@@ -21,6 +22,9 @@ var _walk_camera_fov: float
 var _stretcher_camera_yaw: float = 0.0
 var _stretcher_camera_pitch: float = -0.36
 var _stretcher_facing_yaw_offset: float = 0.0
+var _walking_collision_layer: int = 1
+var _walking_collision_mask: int = 1
+var _restore_collision_next_tick: bool = false
 
 const STRETCHER_CAMERA_RADIUS: float = 4.5
 const STRETCHER_CAMERA_TARGET_HEIGHT: float = 1.0
@@ -35,7 +39,41 @@ func _ready() -> void:
 
 
 func set_movement_input(input_vector: Vector2) -> void:
-	movement_input = _apply_movement_deadzone(input_vector)
+	var adjusted_input := _apply_movement_deadzone(input_vector)
+	if is_instance_valid(driven_vehicle):
+		driven_vehicle.set_drive_input(adjusted_input)
+		return
+	movement_input = adjusted_input
+
+
+func is_in_vehicle() -> bool:
+	return is_instance_valid(driven_vehicle)
+
+
+func set_vehicle_pedal_input(input_value: float) -> void:
+	if is_instance_valid(driven_vehicle):
+		driven_vehicle.set_pedal_input(input_value)
+
+
+func enter_vehicle_mode(vehicle: AmbulanceController) -> void:
+	driven_vehicle = vehicle
+	_walking_collision_layer = collision_layer
+	_walking_collision_mask = collision_mask
+	movement_input = Vector2.ZERO
+	look_movement_input = Vector2.ZERO
+	if is_instance_valid(_camera_tween) and _camera_tween.is_running():
+		_camera_tween.kill()
+	_camera_transitioning = false
+	player_camera.current = false
+
+
+func exit_vehicle_mode() -> void:
+	driven_vehicle = null
+	movement_input = Vector2.ZERO
+	look_movement_input = Vector2.ZERO
+	velocity = Vector3.ZERO
+	_restore_collision_next_tick = true
+	player_camera.current = true
 
 
 func set_look_movement_input(input_vector: Vector2) -> void:
@@ -56,6 +94,9 @@ func _combined_movement_input() -> Vector2:
 
 
 func apply_look(look_delta: Vector2) -> void:
+	if is_instance_valid(driven_vehicle):
+		driven_vehicle.apply_camera_look(look_delta)
+		return
 	if _camera_transitioning:
 		return
 	if is_instance_valid(grabbed_stretcher):
@@ -71,7 +112,7 @@ func apply_look(look_delta: Vector2) -> void:
 	)
 
 
-func enter_stretcher_mode(stretcher: RigidBody3D, facing_yaw_offset: float = 0.0) -> void:
+func enter_stretcher_mode(stretcher: StretcherController, facing_yaw_offset: float = 0.0) -> void:
 	if not _walk_camera_saved:
 		_walk_camera_position = player_camera.position
 		_walk_camera_rotation = player_camera.rotation
@@ -145,9 +186,8 @@ func _apply_stretcher_bump_impulses(impact_velocity: Vector3) -> void:
 	for collision_index in range(get_slide_collision_count()):
 		var collision := get_slide_collision(collision_index)
 		var collider := collision.get_collider()
-		if collider is RigidBody3D and collider.is_in_group("grabbable_stretcher"):
-			collider.call(
-				"apply_character_bump",
+		if collider is StretcherController:
+			(collider as StretcherController).apply_character_bump(
 				impact_velocity,
 				collision.get_normal(),
 				collision.get_position()
@@ -155,12 +195,19 @@ func _apply_stretcher_bump_impulses(impact_velocity: Vector3) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _restore_collision_next_tick:
+		_restore_collision_next_tick = false
+		collision_layer = _walking_collision_layer
+		collision_mask = _walking_collision_mask
+	if is_instance_valid(driven_vehicle):
+		velocity = Vector3.ZERO
+		return
 	if is_instance_valid(grabbed_stretcher):
 		rotation.y = grabbed_stretcher.rotation.y + _stretcher_facing_yaw_offset
-		var target_position: Vector3 = grabbed_stretcher.call("get_operator_position")
+		var target_position := grabbed_stretcher.get_operator_position()
 		var follow_velocity := (target_position - global_position) / maxf(delta, 0.001)
 		velocity = Vector3(follow_velocity.x, 0.0, follow_velocity.z)
-		grabbed_stretcher.call("set_operator_input", _combined_movement_input())
+		grabbed_stretcher.set_operator_input(_combined_movement_input())
 		move_and_slide()
 		return
 

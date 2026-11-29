@@ -7,6 +7,8 @@ const MAIN_SCENE_PATH := "res://scenes/main/main.tscn"
 const MAX_TRANSITION_FRAMES := 90
 const TOUCH_ID_FOR_TEST := 71
 
+signal suite_completed(passed_count: int, failed_count: int)
+
 var _main: Node3D
 var _player: CharacterBody3D
 var _stretcher: RigidBody3D
@@ -146,6 +148,9 @@ func _run_suite() -> void:
 		return
 
 	_mobile_controls.set_process_input(false)
+	_test_ambulance_scene_setup()
+	_test_town_driving_map()
+	await _test_vehicle_enter_exit_and_cameras()
 	_test_camera_and_world()
 	_test_joystick_layout_controls()
 	_test_stretcher_collision_structure()
@@ -156,6 +161,7 @@ func _run_suite() -> void:
 	await _test_bumps_with_caster_locks()
 	await _test_push_button()
 	await _test_ambulance_loading()
+	await _test_loaded_cargo_and_hospital_arrival()
 
 	_results.append("MANUAL: Real multitouch, app-switch recovery, visual feel, and Xogot-level black-screen behavior still need an iPad check.")
 	await _finish_suite()
@@ -166,7 +172,11 @@ func _resolve_main_nodes() -> void:
 	_stretcher = _main.get_node_or_null("Stretcher") as RigidBody3D
 	_patient = _main.get_node_or_null("TrainingPatient") as RigidBody3D
 	_bag = _main.get_node_or_null("PrimaryBag") as RigidBody3D
+	if not is_instance_valid(_bag):
+		_bag = _main.get_node_or_null("Ambulance/PrimaryBag") as RigidBody3D
 	_kole = _main.get_node_or_null("KOLEDefibrillator") as RigidBody3D
+	if not is_instance_valid(_kole):
+		_kole = _main.get_node_or_null("Ambulance/KOLEDefibrillator") as RigidBody3D
 	_ambulance = _main.get_node_or_null("Ambulance") as Node3D
 	if is_instance_valid(_player):
 		_interactor = _player.get_node_or_null("Interactor")
@@ -183,7 +193,274 @@ func _test_camera_and_world() -> void:
 	)
 
 
-func _test_joystick_layout_controls() -> void:
+func _test_ambulance_scene_setup() -> void:
+	var left_door := _ambulance.get_node_or_null("RearDoorLeftHinge/DoorPanel") as MeshInstance3D
+	var right_door := _ambulance.get_node_or_null("RearDoorRightHinge/DoorPanel") as MeshInstance3D
+	var left_hinge := _ambulance.get_node_or_null("RearDoorLeftHinge") as Node3D
+	var right_hinge := _ambulance.get_node_or_null("RearDoorRightHinge") as Node3D
+	_record(
+		"Ambulance starts with rear doors open",
+		is_instance_valid(left_door)
+			and is_instance_valid(right_door)
+			and is_instance_valid(left_hinge)
+			and is_instance_valid(right_hinge)
+			and absf(left_hinge.rotation.y) > 1.0
+			and absf(right_hinge.rotation.y) > 1.0,
+		"Both door leaves are present and swung clear of the loading opening."
+	)
+	var player_local := _ambulance.to_local(_player.global_position)
+	var bay_point := _ambulance.to_global(Vector3(0.0, 1.2, 2.3))
+	var view_to_bay := (bay_point - _camera.global_position).normalized()
+	var rear_bay_faces_spawn := (
+		player_local.z > 0.0 and (-_camera.global_basis.z).dot(view_to_bay) > 0.7
+	)
+	_record(
+		"Rear loading bay faces the starting view",
+		rear_bay_faces_spawn,
+		"The ambulance is placed behind the player, with the open rear facing the spawn."
+	)
+	var cargo_roof := _ambulance.get_node_or_null("CargoRoof") as MeshInstance3D
+	var car_body := _main.get_node_or_null("TrainingCar/LowerBody") as MeshInstance3D
+	var pickup_body := _main.get_node_or_null("PickupTruck/LowerBody") as MeshInstance3D
+	var ambulance_is_larger := false
+	if is_instance_valid(cargo_roof) and is_instance_valid(car_body) and is_instance_valid(pickup_body):
+		var ambulance_box := cargo_roof.mesh as BoxMesh
+		var car_box := car_body.mesh as BoxMesh
+		var pickup_box := pickup_body.mesh as BoxMesh
+		var ambulance_length := _ambulance.to_global(Vector3(0.0, 0.0, -4.75)).distance_to(
+			_ambulance.to_global(Vector3(0.0, 0.0, 3.6))
+		)
+		ambulance_is_larger = (
+			ambulance_box != null
+			and car_box != null
+			and pickup_box != null
+			and ambulance_box.size.x > maxf(car_box.size.x, pickup_box.size.x)
+			and ambulance_length > maxf(car_box.size.z, pickup_box.size.z)
+		)
+	_record(
+		"Ambulance is larger than the car and pickup",
+		ambulance_is_larger,
+		"Checks the cargo body's width and the full vehicle length."
+	)
+	var secondary_bag := _ambulance.get_node_or_null("SecondaryBag") as RigidBody3D
+	var equipment_positions := [
+		_ambulance.to_local(_bag.global_position),
+		_ambulance.to_local(secondary_bag.global_position) if is_instance_valid(secondary_bag) else Vector3.ZERO,
+		_ambulance.to_local(_kole.global_position),
+	]
+	var equipment_on_side_shelf := is_instance_valid(secondary_bag)
+	for local_position in equipment_positions:
+		equipment_on_side_shelf = equipment_on_side_shelf and local_position.x > 1.5 and absf(local_position.z) <= 2.3
+	_record(
+		"Bags and defibrillator spawn at the side locker",
+		equipment_on_side_shelf,
+		"All three pickup items are staged beside the ambulance's open equipment rack."
+	)
+
+
+func _test_town_driving_map() -> void:
+	var generated := _main.get_node_or_null("TownDrivingMap/GeneratedTown") as Node3D
+	var road_names := ["NorthStreet", "SouthStreet", "WestStreet", "EastStreet", "YardConnector", "EastCrossStreet"]
+	var roads_present := generated != null
+	if generated != null:
+		for road_name in road_names:
+			if generated.get_node_or_null(road_name) == null:
+				roads_present = false
+	var shop: StaticBody3D = null
+	if generated != null:
+		shop = generated.get_node_or_null("NorthWestShop") as StaticBody3D
+	_record(
+		"Town map builds streets, intersections, and solid buildings",
+		roads_present and shop != null and shop.get_node_or_null("BuildingCollision") is CollisionShape3D,
+		"A paved loop connects the yard to a small town street grid."
+	)
+
+
+func _test_vehicle_enter_exit_and_cameras() -> void:
+	var entry_marker := _ambulance.get_node_or_null("DriverEntryMarker") as Marker3D
+	var saved_vehicle_transform := _ambulance.global_transform
+	var saved_player_transform := _player.global_transform
+	var saved_player_visible := _player.visible
+	if entry_marker == null:
+		_record("Ambulance has a driver entry point", false, "DriverEntryMarker is missing.")
+		return
+	_player.global_transform = entry_marker.global_transform
+	var can_enter := bool(_ambulance.call("can_enter", _player))
+	var entered := bool(_ambulance.call("enter_vehicle", _player))
+	await get_tree().process_frame
+	await _wait_physics_frames(3)
+	var driver_camera := _ambulance.get_node_or_null("DriverCamera") as Camera3D
+	var chase_camera := _ambulance.get_node_or_null("ChaseCamera") as Camera3D
+	var windshield := _ambulance.get_node_or_null("Windshield") as MeshInstance3D
+	var windshield_material: StandardMaterial3D
+	if windshield != null:
+		windshield_material = windshield.material_override as StandardMaterial3D
+	_record(
+		"Ambulance has an enterable driver seat",
+		can_enter and entered and bool(_player.call("is_in_vehicle")) and not _player.visible,
+		"The player is hidden, controls are handed to the vehicle, and the cab camera is available."
+	)
+	_record(
+		"Ambulance remains grounded after entering",
+		entered and absf(_ambulance.global_position.y) <= 0.02,
+		"Checks that the vehicle collider supports the chassis instead of letting it fall through the yard."
+	)
+	_record(
+		"Vehicle enters with its chase camera active",
+		entered and chase_camera != null and chase_camera.current and driver_camera != null and not driver_camera.current,
+		"The default camera is attached to and follows the ambulance, not the parked player."
+	)
+	_record(
+		"Cab view exposes a transparent windshield",
+		entered
+			and windshield != null
+			and windshield.visible
+			and windshield_material != null
+			and int(windshield_material.transparency) == 1,
+		"The windshield remains translucent when the driver camera is selected."
+	)
+	var accelerator_button := _mobile_controls.get_node_or_null("AcceleratorButton") as Button
+	var reverse_button := _mobile_controls.get_node_or_null("ReverseButton") as Button
+	_mobile_controls.call("_on_accelerator_pressed")
+	var accelerator_input_works := (
+		bool(_mobile_controls.get("_accelerator_cruise_enabled"))
+		and is_equal_approx(float(_ambulance.get("_pedal_input")), 0.45)
+	)
+	var cruise_start := _ambulance.global_position
+	_player.call("set_movement_input", Vector2(0.4, 0.0))
+	await _wait_physics_frames(18)
+	var cruise_moves_vehicle := _ambulance.global_position.distance_to(cruise_start) > 0.03
+	_player.call("set_movement_input", Vector2.ZERO)
+	_mobile_controls.call("_on_reverse_down")
+	var reverse_input_works := is_equal_approx(float(_ambulance.get("_pedal_input")), -1.0)
+	_mobile_controls.call("_on_reverse_up")
+	var cruise_cancels_after_braking := (
+		not bool(_mobile_controls.get("_accelerator_cruise_enabled"))
+		and is_zero_approx(float(_ambulance.get("_pedal_input")))
+	)
+	_mobile_controls.call("_on_accelerator_pressed")
+	var cruise_reengages := is_equal_approx(float(_ambulance.get("_pedal_input")), 0.45)
+	_mobile_controls.call("_on_accelerator_pressed")
+	var cruise_toggles_off := (
+		not bool(_mobile_controls.get("_accelerator_cruise_enabled"))
+		and is_zero_approx(float(_ambulance.get("_pedal_input")))
+	)
+	_record(
+		"Tap-to-cruise controls move and steer the ambulance",
+		entered
+			and accelerator_button != null
+			and reverse_button != null
+			and accelerator_input_works
+			and cruise_moves_vehicle
+			and cruise_cancels_after_braking
+			and cruise_reengages
+			and cruise_toggles_off
+			and reverse_input_works,
+		"Tap ACCELERATE for steady drive, steer with MOVE, and hold BRAKE / REVERSE to cancel cruise and stop/back up."
+	)
+	var camera_labels: Array[String] = []
+	if entered:
+		_ambulance.call("cycle_camera_view")
+		camera_labels.append(str(_ambulance.call("get_camera_view_label")))
+		_ambulance.call("cycle_camera_view")
+		camera_labels.append(str(_ambulance.call("get_camera_view_label")))
+		_ambulance.call("cycle_camera_view")
+		camera_labels.append(str(_ambulance.call("get_camera_view_label")))
+	_record(
+		"Vehicle cycles through cab, chase, and overhead cameras",
+		entered
+			and int(_ambulance.call("get_camera_view_count")) == 3
+			and camera_labels == ["OVERHEAD", "CAB", "CHASE"]
+			and driver_camera != null,
+		str(camera_labels)
+	)
+
+	var initial_position := _ambulance.global_position
+	var initial_camera_position := chase_camera.global_position if chase_camera != null else Vector3.ZERO
+	var initial_forward := -_ambulance.global_basis.z
+	var initial_wheel_spin := float(_ambulance.get_node("FrontLeftWheelPivot/FrontLeftWheelSpin").rotation.x)
+	if entered:
+		_player.call("set_movement_input", Vector2(0.0, -1.0))
+		await _wait_physics_frames(14)
+	var displacement := _ambulance.global_position - initial_position
+	var moved_forward := entered and initial_forward.dot(displacement) > 0.03
+	var camera_followed_vehicle := chase_camera != null and chase_camera.global_position.distance_to(initial_camera_position) > 0.02
+	var drive_debug: Dictionary = _ambulance.call("get_drive_debug_state")
+	var reported_actual_velocity: Vector3 = drive_debug.get("actual_world_velocity", Vector3.ZERO)
+	var actual_speed_matches_displacement := (
+		entered
+		and float(_ambulance.call("get_drive_speed_kph")) > 0.0
+		and is_equal_approx(
+			float(_ambulance.call("get_drive_speed_kph")),
+			reported_actual_velocity.length() * 3.6
+		)
+	)
+	var yaw_before_look := _ambulance.global_rotation.y
+	_ambulance.call("apply_camera_look", Vector2(0.2, -0.1))
+	var look_does_not_steer := absf(wrapf(_ambulance.global_rotation.y - yaw_before_look, -PI, PI)) < 0.001
+	var yaw_before_steering := _ambulance.global_rotation.y
+	if entered:
+		_player.call("set_movement_input", Vector2(1.0, -1.0))
+		await _wait_physics_frames(14)
+	var steering_changed := entered and absf(wrapf(_ambulance.global_rotation.y - yaw_before_steering, -PI, PI)) > 0.01
+	var front_left_pivot := _ambulance.get_node("FrontLeftWheelPivot") as Node3D
+	var front_right_pivot := _ambulance.get_node("FrontRightWheelPivot") as Node3D
+	var rear_left_pivot := _ambulance.get_node("RearLeftWheelPivot") as Node3D
+	var rear_right_pivot := _ambulance.get_node("RearRightWheelPivot") as Node3D
+	var spin_paths := [
+		"FrontLeftWheelPivot/FrontLeftWheelSpin",
+		"FrontRightWheelPivot/FrontRightWheelSpin",
+		"RearLeftWheelPivot/RearLeftWheelSpin",
+		"RearRightWheelPivot/RearRightWheelSpin",
+	]
+	var all_tires_rolling := true
+	for spin_path in spin_paths:
+		var spin_node := _ambulance.get_node(spin_path) as Node3D
+		all_tires_rolling = all_tires_rolling and absf(spin_node.rotation.x - initial_wheel_spin) > 0.01
+	var front_only_steers := (
+		front_left_pivot != null
+		and front_right_pivot != null
+		and rear_left_pivot != null
+		and rear_right_pivot != null
+		and absf(front_left_pivot.rotation.y) > 0.1
+		and is_equal_approx(front_left_pivot.rotation.y, front_right_pivot.rotation.y)
+		and is_zero_approx(rear_left_pivot.rotation.y)
+		and is_zero_approx(rear_right_pivot.rotation.y)
+	)
+	var actual_velocity_before_braking: Vector3 = _ambulance.get("_actual_world_velocity")
+	var speed_before_braking := Vector2(actual_velocity_before_braking.x, actual_velocity_before_braking.z).length()
+	_player.call("set_movement_input", Vector2(0.0, 1.0))
+	await _wait_physics_frames(5)
+	var actual_velocity_after_braking: Vector3 = _ambulance.get("_actual_world_velocity")
+	var speed_after_braking := Vector2(actual_velocity_after_braking.x, actual_velocity_after_braking.z).length()
+	var braking_slows_vehicle := entered and speed_after_braking < speed_before_braking
+	var reverse_origin := _ambulance.global_position
+	var reverse_forward := -_ambulance.global_basis.z
+	_ambulance.set("_current_speed", 0.0)
+	_player.call("set_movement_input", Vector2(0.0, 1.0))
+	await _wait_physics_frames(14)
+	var reverse_displacement := _ambulance.global_position - reverse_origin
+	var moved_backward := entered and reverse_forward.dot(reverse_displacement) < -0.03
+	_player.call("set_movement_input", Vector2.ZERO)
+	_ambulance.set("_current_speed", 0.0)
+	_ambulance.set("velocity", Vector3.ZERO)
+	_ambulance.global_transform = saved_vehicle_transform
+	var exited := entered and bool(_ambulance.call("exit_vehicle", _player))
+	_player.global_transform = saved_player_transform
+	_player.visible = saved_player_visible
+	_record("Ambulance accelerates forward and steers", moved_forward and steering_changed, "The physics body and root position must move, not only the camera.")
+	_record("Chase camera follows the moving ambulance", camera_followed_vehicle, "The camera is smoothed toward a world-space target derived from the vehicle body.")
+	_record("Camera look does not steer the vehicle", look_does_not_steer, "Camera yaw is independent of vehicle heading.")
+	_record("HUD speed uses actual body movement", actual_speed_matches_displacement, "The displayed speed is measured from the ambulance root's world displacement.")
+	_record("Ambulance brakes before reversing", braking_slows_vehicle, "Opposite throttle first reduces forward body velocity.")
+	_record("Ambulance reverses", moved_backward, "Reverse input moves opposite the current forward axis.")
+	_record("Front-wheel drive animates four rolling tires", all_tires_rolling, "All four tire meshes roll with vehicle travel.")
+	_record("Front wheels steer; rear wheels stay straight", front_only_steers, "Only the front pair receives a steering angle.")
+	_record(
+		"Driver can exit and on-foot camera is restored",
+		exited and not bool(_player.call("is_in_vehicle")) and _camera.current,
+		"The vehicle returns to a parked state with player collision and controls restored."
+	)
 	var layout_editor := _mobile_controls.get_node_or_null("PauseMenu/ControlLayoutEditor") as Control
 	var move_center: Vector2 = _mobile_controls.call("_joystick_center")
 	var look_center: Vector2 = _mobile_controls.call("_look_joystick_center")
@@ -229,6 +506,27 @@ func _test_joystick_layout_controls() -> void:
 		"Touch editor has visible save and resume actions",
 		save_and_resume_available and main_menu_save_available,
 		"Pause settings expose SAVE & RESUME; the main menu retains SAVE."
+	)
+
+	var pause_menu := _mobile_controls.get_node_or_null("PauseMenu") as Control
+	if pause_menu == null:
+		_record("Pause menu blocks gameplay touch input", false, "PauseMenu is missing.")
+		return
+	var was_visible := pause_menu.visible
+	pause_menu.visible = true
+	var pause_blocks_gameplay_input := bool(_mobile_controls.call("_gameplay_input_is_blocked"))
+	pause_menu.visible = was_visible
+	_record(
+		"Pause menu blocks gameplay touch input",
+		pause_blocks_gameplay_input,
+		"Pause-menu button touches cannot become joystick or look input."
+	)
+	var pause_button := _mobile_controls.get_node_or_null("PauseButton") as Button
+	_record(
+		"Pause button remains available in a paused tree",
+		is_instance_valid(pause_button)
+			and pause_button.process_mode == Node.PROCESS_MODE_ALWAYS,
+		"The pause UI has a recovery route even if the tree is paused unexpectedly."
 	)
 
 
@@ -747,12 +1045,37 @@ func _test_stretcher_patient_and_pad() -> void:
 func _test_ambulance_loading() -> void:
 	_stretcher.linear_velocity = Vector3.ZERO
 	_stretcher.angular_velocity = Vector3.ZERO
+	var staging_position := _ambulance.to_global(Vector3(0.8, 0.0, 3.4))
+	_stretcher.global_transform = Transform3D(_ambulance.global_basis, staging_position)
+	await _wait_physics_frames(2)
+	_stretcher.linear_velocity = Vector3.ZERO
+	_stretcher.angular_velocity = Vector3.ZERO
+	_interactor.set("grabbed_stretcher", _stretcher)
+	var setup_action := str(_interactor.call("get_action_label"))
+	var setup_hint := str(_ambulance.call("get_loading_hint", _stretcher))
+	_interactor.call("request_interaction")
+	await _wait_physics_frames(2)
+	_record(
+		"Misaligned bay interaction keeps stretcher held",
+		setup_action == "CHECK LOAD SETUP"
+			and setup_hint.contains("ALIGN")
+			and bool(_interactor.call("is_stretcher_grabbed")),
+		"A failed loading check no longer releases the stretcher."
+	)
+
 	var load_position := _ambulance.to_global(Vector3(0.0, 0.0, 3.4))
 	_stretcher.global_transform = Transform3D(_ambulance.global_basis, load_position)
 	await _wait_physics_frames(2)
 	_stretcher.linear_velocity = Vector3.ZERO
 	_stretcher.angular_velocity = Vector3.ZERO
 	_interactor.set("grabbed_stretcher", _stretcher)
+	_bag.freeze = true
+	_bag.linear_velocity = Vector3.ZERO
+	_bag.angular_velocity = Vector3.ZERO
+	var bag_pad_y := float(_stretcher.call("get_pad_top_local_y")) + float(_bag.get("pad_resting_height")) * 0.5 + float(_bag.get("pad_resting_offset_y"))
+	_bag.global_position = _stretcher.to_global(Vector3(0.0, bag_pad_y, 0.0))
+	await _wait_physics_frames(8)
+	var secured_bag_before_load := bool(_bag.get("is_stuck")) and _bag.get("stuck_to") == _stretcher
 	var load_action := str(_interactor.call("get_action_label"))
 	_record("Aligned raised stretcher offers LOAD", load_action == "LOAD STRETCHER", load_action)
 	var interaction_button := _mobile_controls.get_node_or_null("InteractionButton") as Button
@@ -769,10 +1092,103 @@ func _test_ambulance_loading() -> void:
 		loaded and _stretcher.get_parent() == _ambulance,
 		""
 	)
+	var patient_deck := _stretcher.get_node_or_null("DeckAssembly") as Node3D
+	_record(
+		"Patient remains secured on stretcher in ambulance",
+		loaded
+			and patient_deck != null
+			and _patient.get_parent() == patient_deck
+			and _ambulance.get_node_or_null("Stretcher") == _stretcher,
+		"The whole loaded patient-and-stretcher assembly stays together in the cargo bay."
+	)
+	_record(
+		"Stuck equipment becomes stretcher cargo",
+		secured_bag_before_load and _stretcher.is_ancestor_of(_bag) and bool(_bag.get("is_stuck")),
+		"A secured bag is reparented with the loaded stretcher."
+	)
 	var status_label := _mobile_controls.get_node_or_null("StatusPanel/StatusText") as Label
 	_record(
-		"Mission completes after ambulance loading",
-		status_label != null and status_label.text.contains("Mission complete"),
+		"Status guides player to hospital after load",
+		status_label != null and status_label.text.to_lower().contains("drive the ambulance to the hospital bay"),
+		""
+	)
+
+
+func _test_loaded_cargo_and_hospital_arrival() -> void:
+	var town_map := _main.get_node_or_null("TownDrivingMap")
+	var route_mesh := town_map.get_node_or_null("GeneratedTown/HospitalApproach") if town_map != null else null
+	_record("Hospital approach is built into the town route", route_mesh != null, "A paved approach continues from the eastern street.")
+
+	var relative_stretcher := _ambulance.global_transform.affine_inverse() * _stretcher.global_transform
+	var relative_bag := _stretcher.global_transform.affine_inverse() * _bag.global_transform
+	var entry_marker := _ambulance.get_node_or_null("DriverEntryMarker") as Marker3D
+	var start_position := _ambulance.global_position
+	var entered := false
+	if entry_marker != null:
+		_player.global_transform = entry_marker.global_transform
+		entered = bool(_ambulance.call("enter_vehicle", _player))
+	if entered:
+		_player.call("set_movement_input", Vector2(0.0, -1.0))
+		await _wait_physics_frames(60)
+		_player.call("set_movement_input", Vector2.ZERO)
+	var vehicle_moved := entered and _ambulance.global_position.distance_to(start_position) > 0.1
+	var expected_stretcher := _ambulance.global_transform * relative_stretcher
+	var expected_bag := _stretcher.global_transform * relative_bag
+	var stretcher_drift := _stretcher.global_position.distance_to(expected_stretcher.origin)
+	var bag_drift := _bag.global_position.distance_to(expected_bag.origin)
+	_record("Loaded ambulance moves under joystick control", vehicle_moved, "")
+	_record(
+		"Loaded stretcher rides with ambulance",
+		entered and stretcher_drift < 0.1,
+		"Measured stretcher drift: %.3f m." % stretcher_drift
+	)
+	_record(
+		"Secured bag rides with loaded stretcher",
+		entered and bag_drift < 0.1,
+		"Measured bag drift: %.3f m." % bag_drift
+	)
+
+	# Stop cleanly before exiting; isolate the one-tick collision restoration.
+	_ambulance.set("_current_speed", 0.0)
+	_ambulance.set("velocity", Vector3.ZERO)
+	_ambulance.set("_actual_world_velocity", Vector3.ZERO)
+	_player.call("set_movement_input", Vector2.ZERO)
+	await get_tree().physics_frame
+	var yaw_before_exit := _ambulance.global_rotation.y
+	var exited := entered and bool(_ambulance.call("exit_vehicle", _player))
+	await _wait_physics_frames(2)
+	var exit_yaw_change := absf(wrapf(_ambulance.global_rotation.y - yaw_before_exit, -PI, PI))
+	_record(
+		"Exiting loaded ambulance does not jolt the vehicle",
+		exited and exit_yaw_change < 0.01,
+		"Yaw change: %.4f rad." % exit_yaw_change
+	)
+
+	var scenario := load("res://resources/scenarios/training_sandbox.tres") as ScenarioDefinition
+	GameState.start_scenario(scenario)
+	var completed_events: Array[String] = [
+		"patient_assessed",
+		"patient_secured_to_stretcher",
+		"stretcher_raised",
+		"stretcher_loaded_into_ambulance",
+	]
+	for event_name in completed_events:
+		GameState.record_event(event_name)
+	if town_map != null:
+		_ambulance.global_position = town_map.call("get_hospital_bay_center")
+	_ambulance.set("velocity", Vector3.ZERO)
+	_ambulance.set("_actual_world_velocity", Vector3.ZERO)
+	_ambulance.set("_current_speed", 0.0)
+	await _wait_physics_frames(2)
+	var arrival_recorded := bool(_ambulance.get("arrived_at_hospital"))
+	_record(
+		"Stopped with loaded stretcher in hospital bay completes mission",
+		arrival_recorded and GameState.get_current_objective() == "Mission complete.",
+		"The final objective advances only after the ambulance is in the bay and stopped."
+	)
+	_record(
+		"Arrival status confirms hospital handoff point",
+		str(_interactor.call("get_status_text")).contains("Hospital arrival complete"),
 		""
 	)
 
@@ -923,6 +1339,7 @@ func _finish_suite() -> void:
 	_refresh_report()
 	_summary_label.text = "Finished: %d passed, %d failed" % [_passes, _failures]
 	_save_report()
+	suite_completed.emit(_passes, _failures)
 
 
 func _save_report() -> void:

@@ -16,11 +16,15 @@ size = Vector3(0.44, 0.18, 0.025)
 
 [sub_resource type="StandardMaterial3D" id="Material_secondary_bag"]
 albedo_color = Color(0.04, 0.34, 0.39, 1)
-roughness = 1.0
+roughness = 0.92
+rim_enabled = true
+rim = 0.25
+rim_tint = 0.6
 
 [sub_resource type="StandardMaterial3D" id="Material_bag_trim"]
 albedo_color = Color(0.92, 0.84, 0.62, 1)
-roughness = 1.0
+metallic = 0.35
+roughness = 0.4
 
 [node name="SecondaryBag" type="RigidBody3D" groups=["pickupable"]]
 mass = 1.8

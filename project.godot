@@ -38,14 +38,16 @@ locale/include_text_server_data=true
 [rendering]
 
 renderer/rendering_method="mobile"
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=2
+anti_aliasing/quality/msaa_3d=2
 
 [xogot]
 
 project/editorState=[{
 "column": 0,
 "current": true,
-"line": 452,
-"path": "res://tests/qa_runner.gd",
+"line": 365,
+"path": "res://scripts/ambulance/ambulance_controller.gd",
 "transient": true,
 "type": "file"
 }]

@@ -188,6 +188,11 @@ func _finish_ambulance_load(ambulance: Node3D, cargo_pose: Node3D) -> void:
 		is_being_loaded = false
 		return
 	reparent(ambulance, true)
+	for candidate in get_tree().get_nodes_in_group("pickupable"):
+		if candidate is HoldableObject:
+			var item := candidate as HoldableObject
+			if item.is_stuck and item.stuck_to == self:
+				item.ride_as_cargo(self)
 	var load_tween := create_tween()
 	load_tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	load_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -199,6 +204,9 @@ func _finish_ambulance_load(ambulance: Node3D, cargo_pose: Node3D) -> void:
 func _on_ambulance_load_finished(ambulance: Node3D) -> void:
 	is_being_loaded = false
 	is_loaded_in_ambulance = true
+	# A frozen RigidBody3D writes its world pose back during physics, so parent motion
+	# alone cannot carry it. Once secured, this assembly is scenery inside the ambulance.
+	process_mode = Node.PROCESS_MODE_DISABLED
 	GameState.record_event("stretcher_loaded_into_ambulance")
 	if ambulance.has_method("notify_stretcher_loaded"):
 		ambulance.call("notify_stretcher_loaded", self)

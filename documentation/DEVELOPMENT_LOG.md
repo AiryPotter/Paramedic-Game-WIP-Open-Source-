@@ -89,15 +89,50 @@
 
 - Added a touch-friendly main menu with a training-sandbox entry and look-sensitivity, master-volume, and draggable MOVE/LOOK control-position settings. Stick positions persist in `user://settings.cfg`, can be reset, and default to about one-third of the screen height above the bottom edge.
 - Replaced the two colored-box obstacles with a simple blue car and red pickup truck built from Godot primitives, and added four low-poly bystanders around the training-area perimeter.
-- Kept the touch-layout editor actions visible near the top of the screen and added a pause-menu **SAVE & RESUME** action so players can save control positions and immediately return to the active game.
+- Kept the touch-layout editor actions visible near the top of the screen and added a pause-menu **SAVE & RESUME** action so players can save control positions and immediately return to the active game. Opening the pause overlay now clears active touch IDs and gates gameplay joystick input while leaving menu buttons responsive.
 - Added a pause overlay with resume, restart, settings, and return-to-menu controls.
 - Added a lightweight `GameState` autoload with session event logging and persisted settings, plus a data-only scenario resource with neutral placeholder patient content, objectives, hazards, and scoring metadata.
-- Connected the scenario launch, patient assessment and controlled stretcher transfer, stretcher lower/raise, and ambulance loading to the event log.
+- Connected scenario launch, patient assessment and controlled stretcher transfer, stretcher lower/raise, and ambulance loading to the event log.
+- Instanced the large ambulance in the actual main scene, larger than both training vehicles, with its open rear bay facing the player. Added an open side equipment rack; both bags and the defibrillator now spawn on its shelf as pickupable items.
 - Runtime validation is pending: verify launch from the menu, pause/resume, restart, return to menu, settings persistence, and event-log contents.
 
 ## Milestone 16 — Ambulance loading (early work in progress)
 
-- Added a generic low-poly parked ambulance with an open rear bay, rear ramp, collision walls, and a stretcher cargo pose; driving and branded real-world details remain out of scope.
+- Added a generic low-poly ambulance that is visibly larger than the car and pickup, with open rear-door panels, windows, reflective blue stripes, roof lights, and side identification. Placed it in the main training scene behind and to the right of the player, rear bay facing the starting view; driving remains out of scope.
 - Expanded the training sandbox into a neutral transport mission: assess the mannequin, secure it on the lowered stretcher, raise and wheel the stretcher to the ambulance, then align and load it.
-- Added an alignment-checked rear LOAD action with clear guidance for missing patient, lowered deck, movement, and alignment requirements. The stretcher releases its operator, freezes safely, and animates into the cargo bay; completion is logged only after the animation.
-- Runtime validation is pending: inspect the ambulance model in-game, confirm the loading zone and alignment feel generous on touch, verify the loading animation and patient follow-through, and check objective completion.
+- Added an alignment-checked rear LOAD action with clear guidance for missing patient, lowered deck, movement, and alignment requirements. An invalid loading attempt near the bay now preserves the player's stretcher hold; the valid load releases the operator, freezes safely, and animates into the cargo bay. Completion is logged only after the animation.
+- Added a labeled, open side equipment shelf and staged the two bags and defibrillator there as pickupable props. Runtime validation is pending: confirm the ambulance and rack are visible, test pulling out each item, check stretcher/patient fit and loading alignment, and verify objective completion. The game automation helper did not start in the previous Xogot session, so QA/runtime results are still unavailable.
+
+## Milestone 17 — Town driving and ambulance controls (in progress)
+
+- Expanded the training ground and added a primitive-built town street loop, lane markings, crosswalks, sidewalks, buildings with collision, and a connector road from the yard.
+- Converted the ambulance into a low-speed `CharacterBody3D` vehicle. Players can enter near the driver door, accelerate/reverse and steer with the existing MOVE stick, use LOOK to adjust the view, and exit only after stopping.
+- Added cab, chase, and overhead cameras with a touch-friendly VIEW cycle; equipment is stowed under the vehicle so it travels with the ambulance until picked up.
+- Prevented vertical drift on the flat driving course and added a full underbody collider to keep the ambulance at ground level. The cab view hides the solid cab shell and shows a wide, translucent windshield so the world remains visible.
+- Reworked vehicle motion as a front-steer, front-drive arcade car: the MOVE stick steers and can accelerate/reverse, optional on-screen throttle/reverse pedals provide separate inputs, and all four tires roll with actual travel. The HUD now reports measured world-displacement speed separately from the requested speed; `get_drive_debug_state()` exposes throttle, brake/reverse, steering, target/body velocity, position, rotation, collision, and chase-camera target/position. The default chase camera tracks the ambulance root in world space with smoothing, look orbit, recentering, and a collision ray. QA covers forward/reverse, braking, steering, camera tracking/look independence, and actual-speed reporting. Godot script checks and runtime/iPad verification remain unavailable in this session.
+
+## Claude main-branch lighting/material pass integrated (2026-11-28)
+
+- Selectively brought over the `f8d5a0f` main-branch lighting and material work while preserving the local ambulance-driving scene and controller.
+- Added the procedural sky, warm directional light, fog/glow/ACES environment, mobile MSAA and soft-shadow settings, shared `SurfaceMaterials` recipes, and smoother vehicle/bystander/stretcher/mannequin geometry and scene materials.
+- Adapted the ground shader for the 120 m town floor and moved its loading-box paint to match the ambulance's current position and rear-ramp orientation; kept the town map and current vehicle placements.
+- The source commit reports 58/58 QA checks on its own snapshot. The merged local state has not yet been runtime- or iPad-verified.
+
+## Selective architecture and QA improvements (2026-11-28)
+
+- Ported the safer single-pending-request pattern and typed gameplay references from the upstream readability cleanup into the current interaction/player scripts. Ambulance driving and the stretcher-loading flow remain local; no older scenes or controllers were wholesale replaced.
+- Added a pure-GDScript headless QA entry point from the upstream QA work. It creates an iPad-sized SubViewport and runs the existing `qa_runner.tscn`; it is for desktop/headless testing, not a substitute for Xogot or iPad checks.
+- No code/test checker returned usable diagnostics in this Xogot session. The architecture edits and headless launcher have not been runtime-validated; all project changes remain uncommitted.
+
+## Hospital transport and loaded-cargo reliability (2026-11-28)
+
+- Reviewed upstream `2c8da7d` (ambulance driving, hospital route, cargo fix) against the local `CharacterBody3D` ambulance and town map. Kept the local driving model instead of replacing it with the upstream `VehicleBody3D` controller.
+- Ported the loaded-cargo reliability changes: pad-secured equipment becomes stretcher cargo, and the stretcher stops processing after the load tween so it follows the moving ambulance assembly. Delayed restoring player collision until the next physics tick after exiting to avoid nudging the ambulance.
+- Extended the existing town map with a road approach, hospital facade/canopy, marked bay and arrival event. Added hospital arrival as the final training-sandbox objective and updated the design notes to match the implemented transport slice; MIST handover remains deferred pending approved clinical content.
+- Added QA coverage for cargo attachment and ride-along, vehicle exit stability, hospital arrival, and mission completion. These tests and all modified scripts remain unverified in this Xogot session.
+- Reviewed upstream `d3b860b` spectator/Player Two proposal. It is design-only and leaves implementation choices open; no spectator code was added, especially since a second viewport can materially increase iPad rendering cost.
+
+## Driving input usability fix (2026-11-28)
+
+- Changed the accelerator from hold-only to tap-to-toggle a controlled forward cruise, allowing the player to steer with the MOVE stick without needing two fingers held continuously. The MOVE stick still supports direct forward/reverse throttle; holding BRAKE / REVERSE cancels cruise and takes control.
+- Added a QA check that cruise actually translates the ambulance while steering, then verifies reverse override and cruise toggle-off. Xogot script diagnostics/runtime are still unavailable in this session, so this fix remains unvalidated on-device.

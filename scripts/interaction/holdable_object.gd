@@ -13,6 +13,7 @@ var _saved_collision_layer: int
 var _saved_collision_mask: int
 var _stuck_collision_mask: int
 var _stuck_local_transform: Transform3D
+var _riding_as_cargo: bool = false
 
 
 func pick_up(hold_transform: Transform3D) -> void:
@@ -70,6 +71,7 @@ func unstick_from_surface() -> void:
 		stuck_to.remove_collision_exception_with(self)
 	stuck_to = null
 	is_stuck = false
+	_riding_as_cargo = false
 	collision_mask = _stuck_collision_mask
 	if not is_held:
 		freeze = false
@@ -87,8 +89,19 @@ func _follow_stuck_surface(delta: float = 0.0) -> void:
 	global_transform = predicted_surface * _stuck_local_transform
 
 
+## A secured item is reparented under the stretcher for the ambulance ride and stops
+## updating its world pose independently.
+func ride_as_cargo(carrier: Node3D) -> void:
+	if not is_stuck or _riding_as_cargo or not is_instance_valid(carrier):
+		return
+	_riding_as_cargo = true
+	set_deferred("collision_layer", 0)
+	set_deferred("collision_mask", 0)
+	reparent(carrier, true)
+
+
 func _physics_process(delta: float) -> void:
-	if is_stuck:
+	if is_stuck and not _riding_as_cargo:
 		_follow_stuck_surface(delta)
 
 

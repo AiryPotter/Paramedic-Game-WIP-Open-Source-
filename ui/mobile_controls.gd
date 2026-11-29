@@ -21,12 +21,20 @@ var height_button: Button
 var front_lock_button: Button
 var rear_lock_button: Button
 var pause_button: Button
+var camera_view_button: Button
+var accelerator_button: Button
+var reverse_button: Button
 var pause_menu: Control
 var joystick_touch_id: int = -1
 var look_touch_id: int = -1
+var accelerator_touch_id: int = -1
+var reverse_touch_id: int = -1
 var joystick_offset: Vector2 = Vector2.ZERO
 var look_offset: Vector2 = Vector2.ZERO
 var _last_stretcher_grabbed: bool = false
+var _last_in_vehicle: bool = false
+var _accelerator_cruise_enabled: bool = false
+var _reverse_held: bool = false
 
 
 func _ready() -> void:
@@ -42,9 +50,13 @@ func _ready() -> void:
 	_build_push_button()
 	_build_height_button()
 	_build_pause_button()
+	_build_camera_view_button()
+	_build_vehicle_pedals()
 	pause_menu = PAUSE_MENU_SCENE.instantiate() as Control
 	add_child(pause_menu)
+	pause_menu.visibility_changed.connect(_on_pause_menu_visibility_changed)
 	_last_stretcher_grabbed = bool(interactor.call("is_stretcher_grabbed"))
+	_last_in_vehicle = player.is_in_vehicle()
 	resized.connect(_reset_touch_state)
 	queue_redraw()
 
@@ -59,6 +71,18 @@ func _process(_delta: float) -> void:
 		current_status = "OBJECTIVE: %s\n%s" % [objective, current_status]
 	if status_label.text != current_status:
 		status_label.text = current_status
+	var in_vehicle := player.is_in_vehicle()
+	if in_vehicle != _last_in_vehicle:
+		_last_in_vehicle = in_vehicle
+		_accelerator_cruise_enabled = false
+		_reverse_held = false
+		player.set_vehicle_pedal_input(0.0)
+	camera_view_button.visible = in_vehicle
+	accelerator_button.visible = in_vehicle
+	reverse_button.visible = in_vehicle
+	accelerator_button.text = "CRUISE: ON" if _accelerator_cruise_enabled else "ACCELERATE"
+	if camera_view_button.visible and is_instance_valid(player.driven_vehicle):
+		camera_view_button.text = "VIEW: %s" % str(player.driven_vehicle.call("get_camera_view_label"))
 	toss_button.visible = bool(interactor.call("has_held_object"))
 	var stretcher_grabbed := bool(interactor.call("is_stretcher_grabbed"))
 	if stretcher_grabbed != _last_stretcher_grabbed:
@@ -103,10 +127,21 @@ func _on_settings_changed() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _gameplay_input_is_blocked():
+		return
 	if event is InputEventScreenTouch:
 		_handle_touch(event)
 	elif event is InputEventScreenDrag:
 		_handle_drag(event)
+
+
+func _gameplay_input_is_blocked() -> bool:
+	return get_tree().paused or (is_instance_valid(pause_menu) and pause_menu.visible)
+
+
+func _on_pause_menu_visibility_changed() -> void:
+	if is_instance_valid(pause_menu) and pause_menu.visible:
+		_reset_touch_state()
 
 
 func _handle_touch(event: InputEventScreenTouch) -> void:
@@ -115,6 +150,13 @@ func _handle_touch(event: InputEventScreenTouch) -> void:
 		return
 	if event.index == joystick_touch_id or event.index == look_touch_id:
 		_release_touch(event.index)
+	if accelerator_button.visible and accelerator_button.get_global_rect().has_point(event.position):
+		accelerator_touch_id = event.index
+		return
+	if reverse_button.visible and reverse_button.get_global_rect().has_point(event.position):
+		reverse_touch_id = event.index
+		_on_reverse_down()
+		return
 	if _touch_hits_control(event.position):
 		return
 
@@ -146,6 +188,12 @@ func _touch_hits_control(touch_position: Vector2) -> bool:
 		return true
 	if pause_button.get_global_rect().has_point(touch_position):
 		return true
+	if camera_view_button.visible and camera_view_button.get_global_rect().has_point(touch_position):
+		return true
+	if accelerator_button.visible and accelerator_button.get_global_rect().has_point(touch_position):
+		return true
+	if reverse_button.visible and reverse_button.get_global_rect().has_point(touch_position):
+		return true
 	return false
 
 
@@ -160,16 +208,27 @@ func _release_touch(touch_id: int) -> void:
 		look_offset = Vector2.ZERO
 		player.set_look_movement_input(Vector2.ZERO)
 		queue_redraw()
+	elif touch_id == accelerator_touch_id:
+		accelerator_touch_id = -1
+	elif touch_id == reverse_touch_id:
+		reverse_touch_id = -1
+		_reverse_held = false
+		_update_vehicle_pedal_input()
 
 
 func _reset_touch_state() -> void:
 	joystick_touch_id = -1
 	look_touch_id = -1
+	accelerator_touch_id = -1
+	reverse_touch_id = -1
 	joystick_offset = Vector2.ZERO
 	look_offset = Vector2.ZERO
+	_accelerator_cruise_enabled = false
+	_reverse_held = false
 	if is_instance_valid(player):
 		player.set_movement_input(Vector2.ZERO)
 		player.set_look_movement_input(Vector2.ZERO)
+		player.set_vehicle_pedal_input(0.0)
 	queue_redraw()
 
 
@@ -331,6 +390,7 @@ func _on_push_pressed() -> void:
 func _build_pause_button() -> void:
 	pause_button = Button.new()
 	pause_button.name = "PauseButton"
+	pause_button.process_mode = Node.PROCESS_MODE_ALWAYS
 	pause_button.text = "PAUSE"
 	pause_button.tooltip_text = "Pause the training session."
 	pause_button.focus_mode = Control.FOCUS_NONE
@@ -351,6 +411,101 @@ func _build_pause_button() -> void:
 func _on_pause_pressed() -> void:
 	if is_instance_valid(pause_menu):
 		pause_menu.call("open")
+
+
+func _build_camera_view_button() -> void:
+	camera_view_button = Button.new()
+	camera_view_button.name = "CameraViewButton"
+	camera_view_button.text = "VIEW: CAB"
+	camera_view_button.tooltip_text = "Cycle between cab, chase, and overhead driving cameras."
+	camera_view_button.visible = false
+	camera_view_button.focus_mode = Control.FOCUS_NONE
+	camera_view_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	camera_view_button.anchor_left = 1.0
+	camera_view_button.anchor_right = 1.0
+	camera_view_button.anchor_top = 0.0
+	camera_view_button.anchor_bottom = 0.0
+	camera_view_button.offset_left = -152.0
+	camera_view_button.offset_right = -24.0
+	camera_view_button.offset_top = 228.0
+	camera_view_button.offset_bottom = 282.0
+	camera_view_button.add_theme_font_size_override("font_size", 15)
+	camera_view_button.pressed.connect(_on_camera_view_pressed)
+	add_child(camera_view_button)
+
+
+func _on_camera_view_pressed() -> void:
+	if is_instance_valid(player.driven_vehicle):
+		player.driven_vehicle.call("cycle_camera_view")
+
+
+func _build_vehicle_pedals() -> void:
+	accelerator_button = _make_vehicle_pedal_button(
+		"AcceleratorButton", "ACCELERATE", 0.405, Color(0.08, 0.38, 0.27, 0.96)
+	)
+	reverse_button = _make_vehicle_pedal_button(
+		"ReverseButton", "BRAKE / REVERSE", 0.56, Color(0.42, 0.19, 0.12, 0.96)
+	)
+	accelerator_button.tooltip_text = "Tap to toggle steady forward drive. Use MOVE to steer; drag it up or down to vary speed."
+	accelerator_button.pressed.connect(_on_accelerator_pressed)
+	reverse_button.button_down.connect(_on_reverse_down)
+	reverse_button.button_up.connect(_on_reverse_up)
+
+
+func _make_vehicle_pedal_button(button_name: String, label: String, center_x: float, color: Color) -> Button:
+	var button := Button.new()
+	button.name = button_name
+	button.text = label
+	button.tooltip_text = "Hold to brake or reverse. The MOVE stick steers and can also control speed."
+	button.visible = false
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	button.anchor_left = center_x
+	button.anchor_right = center_x
+	button.anchor_top = 0.52
+	button.anchor_bottom = 0.52
+	button.offset_left = -58.0
+	button.offset_right = 58.0
+	button.offset_top = -30.0
+	button.offset_bottom = 30.0
+	button.add_theme_font_size_override("font_size", 12)
+	button.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	var normal_style := StyleBoxFlat.new()
+	normal_style.bg_color = color
+	normal_style.set_corner_radius_all(10)
+	normal_style.set_border_width_all(2)
+	normal_style.border_color = Color(0.85, 0.92, 0.94, 0.95)
+	button.add_theme_stylebox_override("normal", normal_style)
+	var pressed_style := normal_style.duplicate() as StyleBoxFlat
+	pressed_style.bg_color = color.lightened(0.2)
+	button.add_theme_stylebox_override("pressed", pressed_style)
+	add_child(button)
+	return button
+
+
+func _on_accelerator_pressed() -> void:
+	_accelerator_cruise_enabled = not _accelerator_cruise_enabled
+	_update_vehicle_pedal_input()
+
+
+func _on_reverse_down() -> void:
+	_accelerator_cruise_enabled = false
+	_reverse_held = true
+	_update_vehicle_pedal_input()
+
+
+func _on_reverse_up() -> void:
+	_reverse_held = false
+	_update_vehicle_pedal_input()
+
+
+func _update_vehicle_pedal_input() -> void:
+	if not is_instance_valid(player) or not player.is_in_vehicle():
+		return
+	var pedal_input := 0.45 if _accelerator_cruise_enabled else 0.0
+	if _reverse_held:
+		pedal_input = -1.0
+	player.set_vehicle_pedal_input(pedal_input)
 
 
 func _build_height_button() -> void:
