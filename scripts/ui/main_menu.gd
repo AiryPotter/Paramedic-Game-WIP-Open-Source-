@@ -180,10 +180,19 @@ func _add_accessibility_buttons(parent: VBoxContainer) -> void:
 	captions_button.pressed.connect(func() -> void:
 		GameState.toggle_captions()
 		captions_button.text = _captions_label())
+	# Milestone 19: the instructor's picture-in-picture view (applies on the next start).
+	var instructor_button := _add_button(parent, _instructor_label(), func() -> void: pass)
+	instructor_button.pressed.connect(func() -> void:
+		GameState.toggle_instructor_view()
+		instructor_button.text = _instructor_label())
 
 
 func _tips_label() -> String:
 	return "TIPS: ON" if GameState.show_tips else "TIPS: OFF"
+
+
+func _instructor_label() -> String:
+	return "INSTRUCTOR VIEW: ON" if GameState.instructor_view else "INSTRUCTOR VIEW: OFF"
 
 
 func _captions_label() -> String:

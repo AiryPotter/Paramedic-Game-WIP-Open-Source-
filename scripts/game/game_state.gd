@@ -26,6 +26,7 @@ var look_joystick_position: Vector2 = DEFAULT_LOOK_JOYSTICK_POSITION
 var text_size_index: int = 0                     ## 0 normal, 1 large, 2 extra large
 var show_tips: bool = true                       ## first-time tips; off after they finish or SKIP
 var captions_enabled: bool = false               ## short captions for sound cues
+var instructor_view: bool = false                ## Milestone 19: picture-in-picture spectator
 const TEXT_SIZE_NAMES: Array[String] = ["NORMAL", "LARGE", "EXTRA LARGE"]
 const TEXT_SIZE_SCALES: Array[float] = [1.0, 1.15, 1.3]
 var _session_started_at_msec: int = 0
@@ -47,9 +48,12 @@ func start_scenario(scenario: ScenarioDefinition) -> void:
 	pause_changed.emit(false)
 
 
-func record_event(event_name: String, details: Dictionary = {}) -> void:
+## actor_id says who did it (Milestone 19 framework: "student" today; later a
+## spectator or Player Two). Existing calls need no change.
+func record_event(event_name: String, details: Dictionary = {}, actor_id: String = "student") -> void:
 	var entry := {
 		"event": event_name,
+		"actor": actor_id,
 		"time_seconds": (Time.get_ticks_msec() - _session_started_at_msec) / 1000.0,
 		"details": details.duplicate(true),
 	}
@@ -120,6 +124,7 @@ func save_settings() -> void:
 	config.set_value("accessibility", "text_size_index", text_size_index)
 	config.set_value("accessibility", "show_tips", show_tips)
 	config.set_value("accessibility", "captions_enabled", captions_enabled)
+	config.set_value("instructor", "instructor_view", instructor_view)
 	config.save(SETTINGS_PATH)
 	apply_settings()
 
@@ -155,6 +160,11 @@ func toggle_captions() -> void:
 	save_settings()
 
 
+func toggle_instructor_view() -> void:
+	instructor_view = not instructor_view
+	save_settings()
+
+
 func _load_settings() -> void:
 	var config := ConfigFile.new()
 	if config.load(SETTINGS_PATH) == OK:
@@ -163,6 +173,7 @@ func _load_settings() -> void:
 		text_size_index = clampi(int(config.get_value("accessibility", "text_size_index", text_size_index)), 0, TEXT_SIZE_NAMES.size() - 1)
 		show_tips = bool(config.get_value("accessibility", "show_tips", show_tips))
 		captions_enabled = bool(config.get_value("accessibility", "captions_enabled", captions_enabled))
+		instructor_view = bool(config.get_value("instructor", "instructor_view", instructor_view))
 		var saved_move_position: Variant = config.get_value(
 			"controls", "move_joystick_position", DEFAULT_MOVE_JOYSTICK_POSITION
 		)

@@ -185,3 +185,12 @@
 - `THIRD_PARTY_NOTICES.md` added: no third-party assets or code.
 - Verified on a computer in Godot 4.7.2: 100/100 QA checks pass.
 - Runtime validation is pending on iPad: frame rate in the busiest views, the sounds through the iPad speaker, large text on the iPad screen, and a short playtest with students.
+
+## Milestone 19 — Instructor spectator view (Claude Code, 2026-11-29)
+
+- From the approved design: INSTRUCTOR VIEW setting → picture-in-picture spectator sharing the game world; invisible, no collisions, works while paused, stays in the world.
+- Instructor controls on the view (look by dragging; MODE, FWD, BACK, UP, DOWN, FAST pads, each tracking its own finger); follow student, stretcher or ambulance. The student's joystick ignores touches over the view.
+- Framework for later: `Session` autoload, events record an `actor`, player group `student_player`.
+- Cost measured on a computer: 396 → 816 draw calls with the view on.
+- Verified on a computer in Godot 4.7.2: 110/110 QA checks pass.
+- Runtime validation is pending on iPad: frame rate with the view on, and two people using one screen.

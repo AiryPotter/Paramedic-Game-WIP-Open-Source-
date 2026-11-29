@@ -242,6 +242,8 @@ These are cheap changes that make the framework easier later without changing ho
 
 ## 8. Milestone plan
 
+**Status (2026-11-29):** steps 10b.1 (actor in events, Session, avatar render layer), 10b.3 and 10b.4 are built as **Milestone 19**; 10b.2 (camera rigs owned by the view) was not needed for the local picture-in-picture and is left for the second-device step; 10b.5 onward are still to do.
+
 **Proposed placement: Milestone 10b, "Participants and spectator view"**, right after Milestone 10 (game structure), as you asked: before the obstacle course, dialogue and assessment add more single-player code. Each step is small and ends with checks.
 
 | Step | Builds | Checked by |

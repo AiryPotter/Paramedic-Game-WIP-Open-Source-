@@ -63,6 +63,7 @@ var _third_person_pitch: float = -0.3
 
 
 func _ready() -> void:
+	add_to_group("student_player")  # found by the instructor's spectator (Milestone 19)
 	_walk_camera_position = player_camera.position
 	_walk_camera_rotation = player_camera.rotation
 	_walk_camera_fov = player_camera.fov

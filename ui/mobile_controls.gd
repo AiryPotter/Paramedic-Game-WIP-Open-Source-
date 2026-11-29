@@ -41,6 +41,7 @@ var push_button: Button
 var height_button: Button
 var view_button: Button                  ## while driving: CHASE / CAB / OVERHEAD
 var tips: TutorialTips                   ## first-time tips (setting), or null
+var instructor_view: InstructorView      ## Milestone 19 picture-in-picture (setting), or null
 var caption_label: Label                 ## sound captions (setting), under the status panel
 var _caption_time_left: float = 0.0
 var notice_panel: PanelContainer         ## blocking message with one button, or hidden
@@ -75,6 +76,7 @@ func _ready() -> void:
 	AudioManager.caption_requested.connect(show_caption)
 	if GameState.show_tips:
 		show_tips_from_start()
+	_sync_instructor_view()
 	var ambulance := get_tree().get_first_node_in_group("ambulance")
 	if ambulance != null and ambulance.has_signal("cargo_incident"):
 		ambulance.connect("cargo_incident", _on_cargo_incident.bind(ambulance))
@@ -85,6 +87,7 @@ func _ready() -> void:
 
 ## Refreshes every button from the interactor's current state.
 func _process(delta: float) -> void:
+	_keep_tips_clear_of_instructor_view()
 	if _caption_time_left > 0.0:
 		_caption_time_left -= delta
 		caption_label.visible = _caption_time_left > 0.0
@@ -148,6 +151,7 @@ func _exit_tree() -> void:
 
 func _on_settings_changed() -> void:
 	look_sensitivity = GameState.look_sensitivity
+	_sync_instructor_view()
 	queue_redraw()
 
 
@@ -191,6 +195,10 @@ func _touch_hits_control(touch_position: Vector2) -> bool:
 		return true
 	if tips != null and tips.visible and tips.get_global_rect().has_point(touch_position):
 		return true
+	for blocker in get_tree().get_nodes_in_group("touch_blocker"):
+		var area := blocker as Control
+		if area != null and area.is_visible_in_tree() and area.get_global_rect().has_point(touch_position):
+			return true  # e.g. the instructor view: its touches are the instructor's
 	for button in [interaction_button, toss_button, front_lock_button, rear_lock_button, push_button, height_button, view_button]:
 		if button.visible and button.get_global_rect().has_point(touch_position):
 			return true
@@ -454,6 +462,31 @@ func _build_notice_panel() -> void:
 	_notice_button.pressed.connect(_on_notice_button_pressed)
 	column.add_child(_notice_button)
 	add_child(notice_panel)
+
+
+## Milestone 19: the instructor's picture-in-picture view follows the setting, at once.
+func _sync_instructor_view() -> void:
+	if GameState.instructor_view and instructor_view == null:
+		instructor_view = InstructorView.new()
+		add_child(instructor_view)
+		instructor_view.setup(owner if owner != null else get_tree().current_scene, get_viewport(), player.global_position + Vector3(0.0, 6.0, 9.0))
+	elif not GameState.instructor_view and instructor_view != null:
+		instructor_view.queue_free()
+		instructor_view = null
+
+
+## Tips sit centered under the status panel, but slide right of the instructor's
+## picture-in-picture when it is open.
+func _keep_tips_clear_of_instructor_view() -> void:
+	if tips == null:
+		return
+	var shift := 0.0
+	if instructor_view != null:
+		var view_right := instructor_view.get_rect().end.x + 12.0
+		var tips_left := size.x * 0.5 - 320.0
+		shift = maxf(view_right - tips_left, 0.0)
+	tips.offset_left = -320.0 + shift
+	tips.offset_right = 320.0 + shift
 
 
 ## Creates the tips panel if needed and shows the first tip.

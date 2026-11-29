@@ -82,7 +82,7 @@ Build one complete scenario from approved content. Score the event log for scene
 
 Add licensed/CC0 audio and visuals, a short control tutorial, subtitles and adjustable text size, and performance testing on the target iPad. Complete third-party notices before adding borrowed assets or code. Playtest with a small number of students. The first demo runs on the maintainer's iPad in Xogot; make it launch cleanly to a main menu and hide debug tools. TestFlight distribution can come later.
 
-### Milestone 19 — Instructor spectator view
+### Milestone 19 — Instructor spectator view (picture-in-picture implemented; second-device view pending an iPad network test)
 
 An instructor watches the running scenario from their own free-fly camera, invisible and without collisions, first as a picture-in-picture view on the same iPad. Built as the framework from `claude_suggestions/2026-11-28-spectator-and-player-two-design.md`, so the view can later move to a second device and become a playable Player Two.
 

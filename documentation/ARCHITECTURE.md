@@ -282,6 +282,16 @@ The ambulance is generic and unbranded, built from boxes in `scenes/ambulance/am
 - Then the **MIST handover panel**. Each row (Mechanism / medical complaint, Injuries / illness, Signs, Treatment) comes from the scenario's `handover_mist` data. Until approved content exists, every row says "Awaiting approved scenario content." CONTINUE records `handover_completed` (the scenario's last objective), then RESTART TRAINING or MAIN MENU.
 - `GameState.restart_scenario()` now always loads the training lot, so RESTART works from the hospital too.
 
+## 8f. Instructor view (Milestone 19)
+
+Built from `claude_suggestions/2026-11-28-spectator-and-player-two-design.md` (steps 10b.1 to 10b.4, local only):
+- **INSTRUCTOR VIEW** setting (main menu and pause settings; applies at once). When on, `ui/mobile_controls.gd` adds an `InstructorView` (`scripts/spectator/instructor_view.gd`): a picture-in-picture at the top left whose `SubViewport` shares the game world and draws it a second time from a `SpectatorPawn` (`scripts/spectator/spectator_pawn.gd`).
+- The spectator is invisible, has no collision and is in no gameplay group, so nothing can hit, aim at or find it. It runs while the game is paused, and stays inside the world.
+- The instructor's controls are on the view: drag in the picture to look, and pads for MODE (FREE / FOLLOW STUDENT / FOLLOW STRETCHER / FOLLOW AMBULANCE), FWD, BACK, UP, DOWN and FAST (3 or 15 m/s). Each pad tracks its own finger (copied mouse events are ignored), and the student's joystick ignores touches over the view (group `touch_blocker`). The picture shrinks if needed so it never covers the student's left joystick.
+- **Framework pieces for Player Two later:** `Session` autoload (`scripts/game/session.gd`) lists participants (the student; the instructor while the view is on). `GameState.record_event()` now stores an `actor` (default `"student"`). The player is in group `student_player`.
+- **Cost:** the scene is drawn twice. Measured on a computer: 396 draw calls without the view, 816 with it. Keep it off for students; check the frame rate on the iPad.
+- Not yet: the view on a second device over Wi-Fi (design step 10b.5, which needs an iPad network test in Xogot first), and Player Two.
+
 ## 8e. Sound, tips, accessibility and performance (Milestone 18)
 
 - **`AudioManager` autoload** (`scripts/game/audio_manager.gd`) generates every sound at startup (no audio files): click, latch, crack, thud, a looping engine hum and a looping siren. `play(name, caption)`, `set_engine(on, speed_share)`, `set_siren(on)`. Volume follows the Master volume setting.
@@ -396,7 +406,7 @@ The aim ray checks layers 1 and 2 and includes areas. The pad sensor has no laye
 
 ## 13. Testing
 
-**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 100 checks (including the whole mission: assess, transfer, raise, load, then drive: joystick to wheels, steering, braking, reverse, cargo riding along, the VIEW cameras, getting out, arriving at the hospital; then driving the car and truck, the town map, and the Milestone 16b street details; then Milestone 16: equipment on the shelves, STOW and TAKE, the rear doors and the cargo falling out, RETRY, the dual tires and badge, the avatar and third person, the hospital handover with the MIST panel; then Milestone 17: the scoring rules, speeding, collision and impact logging, and the debrief screen; then Milestone 18: text size, generated sounds, captions, tips and merged meshes), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
+**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 110 checks (including the whole mission: assess, transfer, raise, load, then drive: joystick to wheels, steering, braking, reverse, cargo riding along, the VIEW cameras, getting out, arriving at the hospital; then driving the car and truck, the town map, and the Milestone 16b street details; then Milestone 16: equipment on the shelves, STOW and TAKE, the rear doors and the cargo falling out, RETRY, the dual tires and badge, the avatar and third person, the hospital handover with the MIST panel; then Milestone 17: the scoring rules, speeding, collision and impact logging, and the debrief screen; then Milestone 18: text size, generated sounds, captions, tips and merged meshes; then Milestone 19: the instructor view), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
 
 **On a computer, without a window** (used for the November 2026 merges):
 

@@ -169,6 +169,7 @@ func _run_suite() -> void:
 	_test_debrief_scoring()
 	await _test_polish_settings_sound_tips()
 	_test_merged_meshes()
+	await _test_instructor_view()
 	# The hospital interior is its own scene: unload the training lot first (keep last).
 	_main.queue_free()
 	_main = null
@@ -1267,6 +1268,104 @@ func _test_merged_meshes() -> void:
 	_record("Code-built models merged into one mesh per material", all_small, ", ".join(report))
 
 
+## Milestone 19: the instructor's picture-in-picture spectator.
+func _test_instructor_view() -> void:
+	var saved_setting := GameState.instructor_view
+	GameState.record_event("qa_actor_check")
+	var last_event: Dictionary = GameState.get_event_log()[-1]
+	_record("Events record who acted", last_event.get("actor", "") == "student", "")
+
+	GameState.instructor_view = true
+	GameState.apply_settings()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var view := _mobile_controls.get_node_or_null("InstructorView")
+	if view == null:
+		_record("Instructor view opens from the setting", false, "")
+		return
+	var pawn: Node3D = view.get("pawn")
+	var picture: SubViewport = view.get("picture")
+	var picture_camera: Camera3D = view.get("picture_camera")
+	_record(
+		"Session lists the student and, with the view on, the instructor",
+		Session.has_role("student") and Session.has_role("spectator"),
+		""
+	)
+	_record(
+		"Instructor view shares the game world; the student's camera is unchanged",
+		picture.world_3d == _main.get_viewport().world_3d and picture_camera.current
+		and _main.get_viewport().get_camera_3d() == _camera,
+		""
+	)
+	_record(
+		"Spectator is invisible and has no collisions (nothing can hit or find it)",
+		pawn.get_child_count() == 0 and pawn.get_groups().is_empty(),
+		""
+	)
+
+	var pads: Dictionary = view.get("_pads")
+	pawn.set("mode", 0)
+	var start := pawn.global_position
+	pads["FWD"].call("press")
+	await _wait_frames(40)
+	pads["FWD"].call("release")
+	var flown := pawn.global_position.distance_to(start)
+	_record("FWD pad flies the spectator", flown > 1.0, "%.1f m." % flown)
+
+	pads["MODE"].call("press")
+	pads["MODE"].call("release")
+	await _wait_frames(3)
+	var follow_label := str(pawn.call("get_mode_label"))
+	var to_student := pawn.global_position.distance_to(_player.global_position)
+	pads["FWD"].call("press")
+	await _wait_frames(2)
+	pads["FWD"].call("release")
+	_record(
+		"Follow mode orbits the student; moving drops back to FREE",
+		follow_label == "FOLLOW STUDENT" and to_student < 12.0 and str(pawn.call("get_mode_label")) == "FREE",
+		"%.1f m from the student." % to_student
+	)
+
+	pawn.global_position = Vector3(500.0, 200.0, 500.0)
+	await _wait_frames(2)
+	var inside := pawn.global_position.x <= 140.0 and pawn.global_position.y <= 60.0 and pawn.global_position.z <= 40.0
+	_record("Spectator stays inside the world", inside, "")
+
+	GameState.set_paused(true)
+	var paused_start := pawn.global_position
+	pads["FWD"].call("press")
+	await _wait_frames(30)
+	pads["FWD"].call("release")
+	var moved_while_paused := pawn.global_position.distance_to(paused_start) > 0.5
+	GameState.set_paused(false)
+	_record("Spectator keeps working while the game is paused", moved_while_paused, "")
+
+	var touch := InputEventScreenTouch.new()
+	touch.index = TOUCH_ID_FOR_TEST + 5
+	touch.pressed = true
+	touch.position = (view as Control).get_global_rect().get_center()
+	_mobile_controls.call("_handle_touch", touch)
+	var stolen := int(_mobile_controls.get("joystick_touch_id")) == touch.index
+	_mobile_controls.call("_release_touch", touch.index)
+	_record("Touches on the instructor view never reach the student's joystick", not stolen, "")
+
+	GameState.instructor_view = false
+	GameState.apply_settings()
+	await _wait_frames(2)
+	_record(
+		"Switching the setting off removes the view and the spectator",
+		_mobile_controls.get_node_or_null("InstructorView") == null and not Session.has_role("spectator"),
+		""
+	)
+	GameState.instructor_view = saved_setting
+	GameState.save_settings()
+
+
+func _wait_frames(count: int) -> void:
+	for _index in range(count):
+		await get_tree().process_frame
+
+
 ## Milestone 17: the scoring rules, on made-up event logs (no physics needed).
 func _test_debrief_scoring() -> void:
 	var clean: Array = [
@@ -1332,10 +1431,16 @@ func _test_speeding_and_collision_logged() -> void:
 	car.call("_check_collision", 12.0, 1.0 / 60.0)
 	car.call("_check_collision", 0.5, 1.0 / 60.0)
 	_record("A collision while driving is logged", _count_events("vehicle_collision") == before_crash + 1, "")
-	await _wait_for_method_bool(car, "can_stop_driving", true, 300)
+	# Get out cleanly so later tests start on foot: stop the car outright first.
+	car.call("set_drive_input", Vector2.ZERO)
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	await _wait_physics_frames(3)
 	if car.call("stop_driving"):
 		_player.call("exit_driving_mode", car.call("get_driver_exit_transform"))
 	await _wait_physics_frames(3)
+	if bool(_player.call("is_driving")):
+		_record("Got out of the car after the speeding test", false, "Still driving; later camera checks would be wrong.")
 
 
 ## Milestone 17: a stretcher rolled into a wall logs a hard impact (real physics, in a
