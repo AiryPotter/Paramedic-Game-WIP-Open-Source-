@@ -25,6 +25,12 @@ class_name AmbulanceController
 ##   - Three shelf slots on the right wall. Items with starts_stowed begin there. STOW and
 ##     TAKE (PickupInteractor) put a held item on a free slot or take one off. Stowed items
 ##     are out of physics and ride exactly with the ambulance.
+##
+## SIREN AND LIGHTS (Milestone 20)
+##   - toggle_siren() while driving: the roof light bar flashes red and blue (glowing
+##     meshes, no real-time lights) and AudioManager plays the generated siren. Traffic
+##     pulls over for it (scripts/traffic/traffic_car.gd). Off when the driver gets out.
+##     Logged as siren_on / siren_off.
 ## See documentation/ARCHITECTURE.md, section 8.
 
 const LOAD_ALIGNMENT_ANGLE: float = 0.35         ## rad; stretcher pointing at the rear
@@ -42,6 +48,11 @@ signal cargo_incident(message: String)           ## the touch UI shows it with a
 @onready var _shelf_aim: Area3D = $ShelfAim
 
 var arrived_at_hospital: bool = false            ## set by the drive world's hospital bay
+var siren_on: bool = false
+var _light_red: StandardMaterial3D               ## own materials, so only this bar flashes
+var _light_blue: StandardMaterial3D
+var _flash_time: float = 0.0
+const FLASH_PERIOD: float = 0.5                  ## s for one red-blue cycle
 
 var _is_loading: bool = false
 var _loaded_stretcher: StretcherController
@@ -59,6 +70,7 @@ func _ready() -> void:
 		# The ramp (hidden while driving) and the roof (measured by QA) stay separate.
 		MeshMerger.merge_children($Body as Node3D, ["LoadingRamp", "CargoRoof"])
 		MeshMerger.merge_children($Body/Shelves as Node3D)
+		_build_light_bar()
 		call_deferred("_stow_starting_equipment")
 
 
@@ -161,6 +173,8 @@ func _on_driving_started() -> void:
 
 func _on_driving_stopped() -> void:
 	_loading_ramp.visible = true
+	if siren_on:
+		toggle_siren()
 
 
 ## While the stretcher is out on the road, the ambulance stays exactly where it is.
@@ -366,3 +380,67 @@ func _half_height(item: HoldableObject) -> float:
 		if shape != null and shape.shape is BoxShape3D:
 			return (shape.shape as BoxShape3D).size.y * 0.5 - shape.position.y
 	return item.pad_resting_height * 0.5
+
+
+# ======================================================================================
+# Siren and emergency lights (Milestone 20)
+# ======================================================================================
+
+func toggle_siren() -> void:
+	siren_on = not siren_on
+	AudioManager.set_siren(siren_on)
+	GameState.record_event("siren_on" if siren_on else "siren_off")
+	if not siren_on:
+		_set_light_glow(0.15, 0.15)
+
+
+## A bar on the cab roof with a red and a blue light, under its own node so the mesh
+## merger leaves it alone (it changes while the siren is on).
+func _build_light_bar() -> void:
+	var bar := Node3D.new()
+	bar.name = "LightBar"
+	bar.position = Vector3(0.0, 2.3, -3.5)
+	$Body.add_child(bar)
+	var base := MeshInstance3D.new()
+	var base_mesh := BoxMesh.new()
+	base_mesh.size = Vector3(1.6, 0.08, 0.32)
+	base.mesh = base_mesh
+	base.material_override = SurfaceMaterials.rubber()
+	bar.add_child(base)
+	_light_red = _light_material(Color(1.0, 0.08, 0.06))
+	_light_blue = _light_material(Color(0.1, 0.3, 1.0))
+	for side in [[-0.42, _light_red], [0.42, _light_blue]]:
+		var light := MeshInstance3D.new()
+		var light_mesh := BoxMesh.new()
+		light_mesh.size = Vector3(0.62, 0.14, 0.28)
+		light.mesh = light_mesh
+		light.material_override = side[1]
+		light.position = Vector3(side[0], 0.11, 0.0)
+		bar.add_child(light)
+	_set_light_glow(0.15, 0.15)
+
+
+func _light_material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.emission_enabled = true
+	material.emission = color
+	material.roughness = 0.3
+	return material
+
+
+func _set_light_glow(red: float, blue: float) -> void:
+	_light_red.emission_energy_multiplier = red
+	_light_blue.emission_energy_multiplier = blue
+
+
+func get_light_glow() -> Vector2:
+	return Vector2(_light_red.emission_energy_multiplier, _light_blue.emission_energy_multiplier)
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	if siren_on and _light_red != null:
+		_flash_time = fmod(_flash_time + delta, FLASH_PERIOD)
+		var red_half := _flash_time < FLASH_PERIOD * 0.5
+		_set_light_glow(4.0 if red_half else 0.15, 0.15 if red_half else 4.0)

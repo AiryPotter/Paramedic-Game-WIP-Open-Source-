@@ -40,6 +40,7 @@ var toss_button: Button
 var push_button: Button
 var height_button: Button
 var view_button: Button                  ## while driving: CHASE / CAB / OVERHEAD
+var siren_button: Button                 ## while driving the ambulance (Milestone 20)
 var tips: TutorialTips                   ## first-time tips (setting), or null
 var instructor_view: InstructorView      ## Milestone 19 picture-in-picture (setting), or null
 var caption_label: Label                 ## sound captions (setting), under the status panel
@@ -112,6 +113,8 @@ func _process(delta: float) -> void:
 		_reset_touch_state()
 	view_button.visible = interactor.can_change_view()
 	view_button.text = interactor.get_view_label()
+	siren_button.visible = interactor.can_use_siren()
+	siren_button.text = interactor.get_siren_label()
 	front_lock_button.visible = stretcher_grabbed
 	rear_lock_button.visible = stretcher_grabbed
 	front_lock_button.text = interactor.get_front_lock_label()
@@ -199,7 +202,7 @@ func _touch_hits_control(touch_position: Vector2) -> bool:
 		var area := blocker as Control
 		if area != null and area.is_visible_in_tree() and area.get_global_rect().has_point(touch_position):
 			return true  # e.g. the instructor view: its touches are the instructor's
-	for button in [interaction_button, toss_button, front_lock_button, rear_lock_button, push_button, height_button, view_button]:
+	for button in [interaction_button, toss_button, front_lock_button, rear_lock_button, push_button, height_button, view_button, siren_button]:
 		if button.visible and button.get_global_rect().has_point(touch_position):
 			return true
 	return pause_button.get_global_rect().has_point(touch_position)
@@ -396,6 +399,22 @@ func _build_view_button() -> void:
 	view_button.add_theme_stylebox_override("normal", style)
 	view_button.pressed.connect(interactor.cycle_vehicle_view)
 	add_child(view_button)
+	# SIREN sits under VIEW, only while driving the ambulance.
+	siren_button = view_button.duplicate(0) as Button  # look only: not VIEW's tap action
+	siren_button.name = "SirenButton"
+	siren_button.text = "SIREN: OFF"
+	siren_button.tooltip_text = "Siren and emergency lights."
+	siren_button.offset_top = 292.0
+	siren_button.offset_bottom = 346.0
+	var siren_style := StyleBoxFlat.new()
+	siren_style.bg_color = Color(0.4, 0.06, 0.08, 0.96)
+	siren_style.border_color = Color(0.6, 0.75, 1.0, 0.95)
+	siren_style.set_border_width_all(2)
+	siren_style.set_corner_radius_all(10)
+	siren_button.add_theme_stylebox_override("normal", siren_style)
+	siren_button.pressed.connect(interactor.toggle_siren)
+	siren_button.visible = false
+	add_child(siren_button)
 
 
 ## PAUSE sits at the top right, just under the status panel.

@@ -41,6 +41,9 @@ const TIMELINE_TEXT := {
 	"cargo_retry": "Retried from the ambulance",
 	"vehicle_collision": "Collision while driving",
 	"speeding_in_town": "Over 30 km/h in town",
+	"siren_on": "Siren and lights on",
+	"siren_off": "Siren and lights off",
+	"traffic_pulled_over": "A car pulled over for the siren",
 	"ambulance_arrived_at_hospital": "Arrived in the hospital bay",
 	"handover_completed": "Handover to hospital staff",
 }

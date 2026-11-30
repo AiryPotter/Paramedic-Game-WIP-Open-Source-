@@ -86,7 +86,7 @@ Add licensed/CC0 audio and visuals, a short control tutorial, subtitles and adju
 
 An instructor watches the running scenario from their own free-fly camera, invisible and without collisions, first as a picture-in-picture view on the same iPad. Built as the framework from `claude_suggestions/2026-11-28-spectator-and-player-two-design.md`, so the view can later move to a second device and become a playable Player Two.
 
-### Milestone 20 — Siren, emergency lights, and traffic
+### Milestone 20 — Siren, emergency lights, and traffic (implemented; iPad validation pending)
 
 A SIREN control while driving the ambulance: flashing roof lights (glowing meshes, no real-time lights) and a generated siren sound. A few simple traffic cars loop the town streets and pull over for the ambulance when its siren is on, then carry on. Siren use is logged for the debrief.
 

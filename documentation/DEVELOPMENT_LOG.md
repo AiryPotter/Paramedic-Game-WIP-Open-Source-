@@ -194,3 +194,12 @@
 - Cost measured on a computer: 396 → 816 draw calls with the view on.
 - Verified on a computer in Godot 4.7.2: 110/110 QA checks pass.
 - Runtime validation is pending on iPad: frame rate with the view on, and two people using one screen.
+
+## Milestone 20 — Siren, lights and traffic (Claude Code, 2026-11-29)
+
+- SIREN button while driving the ambulance: flashing red and blue light bar (glowing meshes) and the generated siren; logged.
+- Four kinematic traffic cars loop the town (two each way, 29 km/h, slower at corners), stop for anything ahead (car-wide box check), and pull to the kerb for the siren, then carry on.
+- Bugs found by the new tests: traffic added to the world before being placed pushed the stretcher through the floor at start; a single-ray look-ahead missed the ambulance's open rear and drove into it.
+- Verified on a computer in Godot 4.7.2: 116/116 QA checks pass; the ambulance still laps the town and reaches the hospital with traffic running.
+- Known: an autopilot driving down the center line meets oncoming traffic that waits for it; students need to keep right or reverse.
+- Runtime validation is pending on iPad: the siren sound and lights, traffic behavior and frame rate with traffic.

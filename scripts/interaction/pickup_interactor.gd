@@ -212,6 +212,22 @@ func cycle_vehicle_view() -> void:
 		player.toggle_view()
 
 
+## Milestone 20: SIREN while driving the ambulance.
+func can_use_siren() -> bool:
+	return is_driving() and player.driving_vehicle is AmbulanceController
+
+
+func get_siren_label() -> String:
+	if can_use_siren() and (player.driving_vehicle as AmbulanceController).siren_on:
+		return "SIREN: ON"
+	return "SIREN: OFF"
+
+
+func toggle_siren() -> void:
+	if can_use_siren():
+		(player.driving_vehicle as AmbulanceController).toggle_siren()
+
+
 func can_change_view() -> bool:
 	return is_driving() or not is_instance_valid(grabbed_stretcher)
 

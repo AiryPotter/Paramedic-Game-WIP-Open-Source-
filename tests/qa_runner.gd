@@ -170,6 +170,7 @@ func _run_suite() -> void:
 	await _test_polish_settings_sound_tips()
 	_test_merged_meshes()
 	await _test_instructor_view()
+	await _test_siren_and_traffic()
 	# The hospital interior is its own scene: unload the training lot first (keep last).
 	_main.queue_free()
 	_main = null
@@ -1361,6 +1362,96 @@ func _test_instructor_view() -> void:
 	GameState.save_settings()
 
 
+## Milestone 20: siren and lights; traffic that loops, stops, and pulls over.
+func _test_siren_and_traffic() -> void:
+	var ambulance := _ambulance as VehicleBody3D
+	for door in ambulance.call("get_rear_doors"):
+		door.call("close_and_latch", true)  # the stretcher is loaded: keep it secured
+	ambulance.call("start_driving", _player)
+	_player.call("enter_driving_mode", ambulance)
+	await _wait_frames(2)
+	var siren_button := _mobile_controls.get_node_or_null("SirenButton") as Button
+	var shown := siren_button != null and siren_button.visible
+	siren_button.emit_signal("pressed")
+	await _wait_frames(1)
+	var glow_a: Vector2 = ambulance.call("get_light_glow")
+	await _wait_frames(16)
+	var glow_b: Vector2 = ambulance.call("get_light_glow")
+	_record(
+		"SIREN: button while driving the ambulance; lights flash; siren sound plays",
+		shown and bool(ambulance.get("siren_on")) and glow_a != glow_b
+		and maxf(glow_a.x, glow_a.y) > 3.0 and AudioManager.is_siren_playing(),
+		"%s → %s" % [str(glow_a), str(glow_b)]
+	)
+	siren_button.emit_signal("pressed")  # off again for the traffic checks below
+
+	var traffic := _main.get_node_or_null("DriveWorld/Traffic")
+	var cars: Array = traffic.get_children() if traffic != null else []
+	var starts: Array[Vector3] = []
+	for car in cars:
+		starts.append((car as Node3D).global_position)
+	await _wait_physics_frames(90)
+	var all_moved := cars.size() == 4
+	var in_town := true
+	for index in range(cars.size()):
+		var car := cars[index] as Node3D
+		all_moved = all_moved and car.global_position.distance_to(starts[index]) > 2.0
+		in_town = in_town and absf(car.global_position.x) <= 40.0 and absf(car.global_position.z) <= 32.0
+	_record("Four traffic cars loop the town streets", all_moved and in_town, "")
+
+	# Pull over: the ambulance close behind a car, siren on.
+	var car_a := cars[0] as Node3D
+	var behind := car_a.global_position + car_a.global_basis.z * 14.0
+	ambulance.global_transform = Transform3D(car_a.global_basis, Vector3(behind.x, 0.05, behind.z))
+	ambulance.linear_velocity = Vector3.ZERO
+	ambulance.angular_velocity = Vector3.ZERO
+	ambulance.call("toggle_siren")
+	var pulled := false
+	for _frame in range(240):
+		await get_tree().physics_frame
+		if int(car_a.get("state")) == TrafficCar.State.PULLED_OVER and float(car_a.get("speed")) < 0.1 and float(car_a.get("lane_offset")) > 2.4:
+			pulled = true
+			break
+	_record("A car pulls over to the kerb for the siren", pulled, "")
+	ambulance.call("toggle_siren")
+	var resumed := false
+	for _frame in range(240):
+		await get_tree().physics_frame
+		if int(car_a.get("state")) == TrafficCar.State.DRIVING and float(car_a.get("speed")) > 1.0:
+			resumed = true
+			break
+	_record("With the siren off it carries on", resumed, "")
+
+	# Stop for something in front: the ambulance parked in a car's lane, ahead of it.
+	var car_b := cars[2] as Node3D
+	car_b.set("distance_along", 30.0)  # mid-way along South Street: a long straight
+	await _wait_physics_frames(2)
+	var ahead := car_b.global_position - car_b.global_basis.z * 9.0
+	ambulance.global_transform = Transform3D(car_b.global_basis, Vector3(ahead.x, 0.05, ahead.z))
+	ambulance.linear_velocity = Vector3.ZERO
+	var stopped := false
+	for _frame in range(240):
+		await get_tree().physics_frame
+		if bool(car_b.get("stopped_for_obstacle")) and float(car_b.get("speed")) < 0.1:
+			stopped = true
+			break
+	var gap := car_b.global_position.distance_to(ambulance.global_position)
+	_record("A car stops for what is in front instead of hitting it", stopped and gap > 3.0, "%.1f m away." % gap)
+
+	var timeline: Array = Debrief.build(GameState.get_event_log(), null)["timeline"]
+	var siren_in_timeline := timeline.any(func(line: String) -> bool: return line.contains("Siren and lights on"))
+	var pull_in_timeline := timeline.any(func(line: String) -> bool: return line.contains("pulled over"))
+	_record("Debrief timeline shows siren use and cars pulling over", siren_in_timeline and pull_in_timeline, "")
+
+	# Out of the way again.
+	ambulance.global_transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(80.0, 0.05, -96.0))
+	ambulance.linear_velocity = Vector3.ZERO
+	await _wait_physics_frames(3)
+	if ambulance.call("stop_driving"):
+		_player.call("exit_driving_mode", ambulance.call("get_driver_exit_transform"))
+	await _wait_physics_frames(3)
+
+
 func _wait_frames(count: int) -> void:
 	for _index in range(count):
 		await get_tree().process_frame
@@ -1441,6 +1532,10 @@ func _test_speeding_and_collision_logged() -> void:
 	await _wait_physics_frames(3)
 	if bool(_player.call("is_driving")):
 		_record("Got out of the car after the speeding test", false, "Still driving; later camera checks would be wrong.")
+	# Park it back in the lot, out of the traffic lanes (traffic would wait behind it).
+	car.global_transform = Transform3D(Basis(), Vector3(3.0, 0.05, -4.0))
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
 
 
 ## Milestone 17: a stretcher rolled into a wall logs a hard impact (real physics, in a

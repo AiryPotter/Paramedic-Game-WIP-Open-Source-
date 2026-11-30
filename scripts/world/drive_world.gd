@@ -74,6 +74,8 @@ func _ready() -> void:
 	_build_signs()
 	_build_hospital()
 	_build_street_details()
+	if not Engine.is_editor_hint():
+		_build_traffic()
 
 
 # ======================================================================================
@@ -133,6 +135,33 @@ func _check_town_speeding(delta: float) -> void:
 	if _speeding_time >= SPEEDING_GRACE and _speeding_cooldown <= 0.0:
 		_speeding_cooldown = SPEEDING_COOLDOWN
 		GameState.record_event("speeding_in_town", {"vehicle": vehicle.display_name, "speed_kmh": roundi(speed_kmh)})
+
+
+## Milestone 20: four simple cars loop the town streets, two each way, spread out.
+func _build_traffic() -> void:
+	var traffic := Node3D.new()
+	traffic.name = "Traffic"
+	add_child(traffic)
+	var clockwise := PackedVector3Array([
+		Vector3(TOWN_WEST_X, 0.0, TOWN_NORTH_Z), Vector3(TOWN_EAST_X, 0.0, TOWN_NORTH_Z),
+		Vector3(TOWN_EAST_X, 0.0, TOWN_SOUTH_Z), Vector3(TOWN_WEST_X, 0.0, TOWN_SOUTH_Z),
+	])
+	var anticlockwise := clockwise.duplicate()
+	anticlockwise.reverse()
+	var cars := [
+		[clockwise, 20.0, Color(0.85, 0.82, 0.2)],
+		[clockwise, 148.0, Color(0.2, 0.55, 0.35)],
+		[anticlockwise, 84.0, Color(0.55, 0.2, 0.6)],
+		[anticlockwise, 212.0, Color(0.85, 0.85, 0.88)],
+	]
+	for index in range(cars.size()):
+		var car := TrafficCar.new()
+		car.name = "TrafficCar%d" % index
+		# Set up (and placed on its lane) BEFORE it enters the world: added first, its body
+		# would sit at the origin for one physics step, on top of the stretcher, and shove
+		# the stretcher down through the floor.
+		car.setup(cars[index][0], cars[index][1], cars[index][2])
+		traffic.add_child(car)
 
 
 func is_in_town(world_position: Vector3) -> bool:

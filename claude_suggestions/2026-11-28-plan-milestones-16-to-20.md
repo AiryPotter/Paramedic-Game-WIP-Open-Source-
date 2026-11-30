@@ -66,3 +66,7 @@ From the approved design, steps 10b.1 to 10b.4 (local only; the networking test 
 ## Order and checks
 
 16.1 → 16.5, then 17, 18, 19 and 20, each on its own branch built on the previous one. After every step: the full QA suite, a whole-map drive (autopilot), and screenshots. Everything is computer-verified only, so each milestone also lists what to check on the iPad.
+
+## Status (2026-11-29)
+
+All five built by Claude Code, each on its own branch with passing tests: `m16-finish`, `m17-debrief` (both merged into `main`), `m18-polish`, `m19-instructor`, `m20-siren-traffic` (each built on the one before). Final suite: 116/116 QA checks in Godot 4.7.2. Every milestone still needs its iPad check (listed in `documentation/DEVELOPMENT_LOG.md`).

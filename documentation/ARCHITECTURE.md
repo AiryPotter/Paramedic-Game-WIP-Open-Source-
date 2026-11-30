@@ -282,6 +282,16 @@ The ambulance is generic and unbranded, built from boxes in `scenes/ambulance/am
 - Then the **MIST handover panel**. Each row (Mechanism / medical complaint, Injuries / illness, Signs, Treatment) comes from the scenario's `handover_mist` data. Until approved content exists, every row says "Awaiting approved scenario content." CONTINUE records `handover_completed` (the scenario's last objective), then RESTART TRAINING or MAIN MENU.
 - `GameState.restart_scenario()` now always loads the training lot, so RESTART works from the hospital too.
 
+## 8g. Siren, lights and traffic (Milestone 20)
+
+- **SIREN** (top right, under VIEW) while driving the ambulance: `AmbulanceController.toggle_siren()` flashes the roof light bar red and blue (two glowing meshes with their own materials; no real-time lights) and plays the generated siren. It switches off when the driver gets out. Logged as `siren_on` and `siren_off`.
+- **Traffic** (`scripts/traffic/traffic_car.gd`, spawned by `DriveWorld._build_traffic()`): four kinematic cars loop the town streets, two each way, on the right 1.75 m from the center line, at 8 m/s (29 km/h), slowing for corners.
+  - They check a car-wide box ahead every physics tick and stop for anything in it: other cars, the player, a vehicle, including the ambulance's open rear. A single ray missed that, because it passed over the low cargo floor.
+  - With the ambulance's siren on within 30 m, they pull to the kerb (2.8 m) and wait; when the siren is off or the ambulance is 40 m away, they carry on. Logged as `traffic_pulled_over`.
+  - Kinematic means they never get pushed; a vehicle that hits one stops as against a wall (logged as a collision).
+  - **They are placed on their lane before entering the world.** Added first, a car's body sat at the origin for one physics step, on top of the stretcher, and pushed the stretcher down through the floor.
+- The debrief timeline shows siren use and cars pulling over.
+
 ## 8f. Instructor view (Milestone 19)
 
 Built from `claude_suggestions/2026-11-28-spectator-and-player-two-design.md` (steps 10b.1 to 10b.4, local only):
@@ -406,7 +416,7 @@ The aim ray checks layers 1 and 2 and includes areas. The pad sensor has no laye
 
 ## 13. Testing
 
-**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 110 checks (including the whole mission: assess, transfer, raise, load, then drive: joystick to wheels, steering, braking, reverse, cargo riding along, the VIEW cameras, getting out, arriving at the hospital; then driving the car and truck, the town map, and the Milestone 16b street details; then Milestone 16: equipment on the shelves, STOW and TAKE, the rear doors and the cargo falling out, RETRY, the dual tires and badge, the avatar and third person, the hospital handover with the MIST panel; then Milestone 17: the scoring rules, speeding, collision and impact logging, and the debrief screen; then Milestone 18: text size, generated sounds, captions, tips and merged meshes; then Milestone 19: the instructor view), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
+**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 116 checks (including the whole mission: assess, transfer, raise, load, then drive: joystick to wheels, steering, braking, reverse, cargo riding along, the VIEW cameras, getting out, arriving at the hospital; then driving the car and truck, the town map, and the Milestone 16b street details; then Milestone 16: equipment on the shelves, STOW and TAKE, the rear doors and the cargo falling out, RETRY, the dual tires and badge, the avatar and third person, the hospital handover with the MIST panel; then Milestone 17: the scoring rules, speeding, collision and impact logging, and the debrief screen; then Milestone 18: text size, generated sounds, captions, tips and merged meshes; then Milestone 19: the instructor view; then Milestone 20: siren, lights and traffic), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
 
 **On a computer, without a window** (used for the November 2026 merges):
 

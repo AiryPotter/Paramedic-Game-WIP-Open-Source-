@@ -33,6 +33,7 @@ A paramedic video game designed to prepare students for the logistical challenge
 - Rear doors that must be closed and latched before the ambulance moves, shelves for the equipment, and a hospital handover with a MIST report screen (placeholder text until approved content is supplied).
 - A paramedic avatar, with first- and third-person views while walking.
 - Generated sounds (no audio files), first-time tips, a text-size setting and sound captions.
+- A SIREN button while driving the ambulance (flashing lights and sound), and town traffic that stops for obstacles and pulls over for the siren.
 - An optional instructor view: a picture-in-picture camera the instructor can fly or set to follow the student, stretcher or ambulance (Settings → INSTRUCTOR VIEW).
 - A debrief after the handover: a score for the non-clinical parts (equipment care, stretcher handling, loading and security, driving, time), each with reasons, plus what went well, what to improve, and a timeline. Nothing is saved.
 - A sunlit training lot: sky, soft shadows, painted parking bays and a loading box behind the ambulance, with glossy paint, glass, metal, rubber and fabric surfaces.
@@ -49,6 +50,7 @@ Most of this still needs testing on iPad. See the [development log](https://gith
 | INTERACT | Pick up or drop items, grab or release the stretcher, assess or transfer the patient, load the stretcher into the ambulance, get into a vehicle (DRIVE AMBULANCE / CAR / TRUCK) and out (EXIT, once stopped). The label changes with what you aim at. |
 | TOSS | Toss the item you are holding |
 | VIEW | Walking: first or third person. Driving: CHASE, CAB or OVERHEAD camera |
+| SIREN | While driving the ambulance: siren and flashing lights on or off |
 | FRONT / REAR | Lock or free the front or rear casters (while holding the stretcher) |
 | PUSH | Let go of the stretcher and push it so it coasts. At the ambulance's rear, when ready, it reads LOAD STRETCHER. |
 | LOWER / RAISE | Lower the stretcher for loading, or raise it for moving (only when stopped) |
