@@ -78,7 +78,7 @@ func operate() -> void:
 		_:
 			close_and_latch()
 	GameState.record_event("rear_door_operated", {"door": door_label, "action": action})
-	AudioManager.play("latch", "[door latch]")
+	Services.play_sound("latch", "[door latch]")
 
 
 func unlatch_and_swing() -> void:

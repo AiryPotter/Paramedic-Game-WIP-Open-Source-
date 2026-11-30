@@ -246,7 +246,7 @@ func _drop_cargo() -> void:
 		if not door.is_secured_for_transport():
 			open_doors.append(door.door_label)
 	GameState.record_event("cargo_fell_out", {"unsecured_doors": open_doors})
-	AudioManager.play("thud", "[stretcher falls out]")
+	Services.play_sound("thud", "[stretcher falls out]")
 	var stretcher := _loaded_stretcher
 	_fallen_patient = stretcher.get_node("DeckAssembly").get_node_or_null("TrainingPatient") as Node3D
 	var fall := create_tween().set_parallel(true)
@@ -388,7 +388,7 @@ func _half_height(item: HoldableObject) -> float:
 
 func toggle_siren() -> void:
 	siren_on = not siren_on
-	AudioManager.set_siren(siren_on)
+	Services.set_siren_sound(siren_on)
 	GameState.record_event("siren_on" if siren_on else "siren_off")
 	if not siren_on:
 		_set_light_glow(0.15, 0.15)

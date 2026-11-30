@@ -282,6 +282,10 @@ The ambulance is generic and unbranded, built from boxes in `scenes/ambulance/am
 - Then the **MIST handover panel**. Each row (Mechanism / medical complaint, Injuries / illness, Signs, Treatment) comes from the scenario's `handover_mist` data. Until approved content exists, every row says "Awaiting approved scenario content." CONTINUE records `handover_completed` (the scenario's last objective), then RESTART TRAINING or MAIN MENU.
 - `GameState.restart_scenario()` now always loads the training lot, so RESTART works from the hospital too.
 
+## 8h. Optional autoloads go through `Services`
+
+`project.godot` lists four autoloads: GameState, ScreenFade, AudioManager, Session. On the iPad an older `project.godot` was once restored and lost an entry, so every script naming it failed to load (`claude_handoff/2026-11-29.md`). Now only `GameState` is named directly. Everything else goes through `scripts/game/services.gd` (`Services.play_sound()`, `Services.fade_to_scene()`, `Services.join_session()`…), which looks the autoload up safely: a missing one means no sound or no fade, not a broken game. The first QA check names any missing autoload.
+
 ## 8g. Siren, lights and traffic (Milestone 20)
 
 - **SIREN** (top right, under VIEW) while driving the ambulance: `AmbulanceController.toggle_siren()` flashes the roof light bar red and blue (two glowing meshes with their own materials; no real-time lights) and plays the generated siren. It switches off when the driver gets out. Logged as `siren_on` and `siren_off`.
@@ -416,7 +420,7 @@ The aim ray checks layers 1 and 2 and includes areas. The pad sensor has no laye
 
 ## 13. Testing
 
-**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 116 checks (including the whole mission: assess, transfer, raise, load, then drive: joystick to wheels, steering, braking, reverse, cargo riding along, the VIEW cameras, getting out, arriving at the hospital; then driving the car and truck, the town map, and the Milestone 16b street details; then Milestone 16: equipment on the shelves, STOW and TAKE, the rear doors and the cargo falling out, RETRY, the dual tires and badge, the avatar and third person, the hospital handover with the MIST panel; then Milestone 17: the scoring rules, speeding, collision and impact logging, and the debrief screen; then Milestone 18: text size, generated sounds, captions, tips and merged meshes; then Milestone 19: the instructor view; then Milestone 20: siren, lights and traffic), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
+**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 117 checks (the first one confirms the four autoloads are registered) (including the whole mission: assess, transfer, raise, load, then drive: joystick to wheels, steering, braking, reverse, cargo riding along, the VIEW cameras, getting out, arriving at the hospital; then driving the car and truck, the town map, and the Milestone 16b street details; then Milestone 16: equipment on the shelves, STOW and TAKE, the rear doors and the cargo falling out, RETRY, the dual tires and badge, the avatar and third person, the hospital handover with the MIST panel; then Milestone 17: the scoring rules, speeding, collision and impact logging, and the debrief screen; then Milestone 18: text size, generated sounds, captions, tips and merged meshes; then Milestone 19: the instructor view; then Milestone 20: siren, lights and traffic), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
 
 **On a computer, without a window** (used for the November 2026 merges):
 

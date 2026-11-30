@@ -136,7 +136,7 @@ func stop_driving() -> bool:
 	engine_force = 0.0
 	brake = parking_brake
 	drive_camera.clear_current(false)
-	AudioManager.set_engine(false)
+	Services.set_engine_sound(false)
 	_on_driving_stopped()
 	GameState.record_event("vehicle_driving_stopped", {"vehicle": display_name})
 	return true
@@ -259,7 +259,7 @@ func _check_collision(speed: float, delta: float) -> void:
 	var speed_lost := absf(_collision_previous_speed) - absf(speed)
 	if speed_lost > COLLISION_SPEED_LOSS and _collision_cooldown <= 0.0:
 		_collision_cooldown = COLLISION_COOLDOWN
-		AudioManager.play("thud", "[crash]")
+		Services.play_sound("thud", "[crash]")
 		GameState.record_event("vehicle_collision", {
 			"vehicle": display_name,
 			"speed_kmh": roundi(absf(_collision_previous_speed) * 3.6),
@@ -274,7 +274,7 @@ func _check_collision(speed: float, delta: float) -> void:
 func _process(delta: float) -> void:
 	if not Engine.is_editor_hint() and is_being_driven():
 		_update_drive_camera(delta)
-		AudioManager.set_engine(true, forward_speed() / top_speed)
+		Services.set_engine_sound(true, forward_speed() / top_speed)
 
 
 func cycle_camera_view() -> void:

@@ -187,7 +187,7 @@ func _add_button(parent: VBoxContainer, title: String, callback: Callable) -> Bu
 	button.custom_minimum_size = Vector2(300.0, 54.0)
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(callback)
-	button.pressed.connect(func() -> void: AudioManager.play("click"))
+	button.pressed.connect(func() -> void: Services.play_sound("click"))
 	parent.add_child(button)
 	return button
 

@@ -106,7 +106,7 @@ func restart_scenario() -> void:
 
 ## Milestone 16: after arriving in the hospital bay, fade into the hospital interior.
 func go_to_hospital() -> void:
-	ScreenFade.transition_to(HOSPITAL_SCENE_PATH)
+	Services.fade_to_scene(HOSPITAL_SCENE_PATH)
 
 
 func return_to_menu() -> void:

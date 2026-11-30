@@ -146,6 +146,12 @@ func _run_suite() -> void:
 		return
 
 	_mobile_controls.set_process_input(false)
+	var missing := Services.missing_autoloads()
+	_record(
+		"Required autoloads are registered (GameState, ScreenFade, AudioManager, Session)",
+		missing.is_empty(),
+		"Missing in Project Settings → Autoload: %s" % ", ".join(missing) if not missing.is_empty() else ""
+	)
 	await _test_equipment_starts_on_shelves()
 	_test_camera_and_world()
 	_test_joystick_layout_controls()
@@ -1219,11 +1225,12 @@ func _test_polish_settings_sound_tips() -> void:
 	var expected_sounds := ["click", "latch", "crack", "thud", "engine", "siren"]
 	var made := 0
 	for sound_name in expected_sounds:
-		var stream := AudioManager.streams.get(sound_name) as AudioStreamWAV
+		var audio := Services.get_autoload("AudioManager")
+		var stream: AudioStreamWAV = (audio.get("streams") as Dictionary).get(sound_name) as AudioStreamWAV if audio != null else null
 		if stream != null and stream.data.size() > 1000:
 			made += 1
 	_record("All sounds are generated in code (no audio files)", made == expected_sounds.size(), "%d of %d." % [made, expected_sounds.size()])
-	AudioManager.play("latch", "[door latch]")
+	Services.play_sound("latch", "[door latch]")
 	await get_tree().process_frame
 	var caption := _mobile_controls.get_node_or_null("CaptionLabel") as Label
 	_record(
@@ -1289,7 +1296,7 @@ func _test_instructor_view() -> void:
 	var picture_camera: Camera3D = view.get("picture_camera")
 	_record(
 		"Session lists the student and, with the view on, the instructor",
-		Session.has_role("student") and Session.has_role("spectator"),
+		Services.session_has_role("student") and Services.session_has_role("spectator"),
 		""
 	)
 	_record(
@@ -1355,7 +1362,7 @@ func _test_instructor_view() -> void:
 	await _wait_frames(2)
 	_record(
 		"Switching the setting off removes the view and the spectator",
-		_mobile_controls.get_node_or_null("InstructorView") == null and not Session.has_role("spectator"),
+		_mobile_controls.get_node_or_null("InstructorView") == null and not Services.session_has_role("spectator"),
 		""
 	)
 	GameState.instructor_view = saved_setting
@@ -1380,7 +1387,7 @@ func _test_siren_and_traffic() -> void:
 	_record(
 		"SIREN: button while driving the ambulance; lights flash; siren sound plays",
 		shown and bool(ambulance.get("siren_on")) and glow_a != glow_b
-		and maxf(glow_a.x, glow_a.y) > 3.0 and AudioManager.is_siren_playing(),
+		and maxf(glow_a.x, glow_a.y) > 3.0 and Services.is_siren_playing(),
 		"%s → %s" % [str(glow_a), str(glow_b)]
 	)
 	siren_button.emit_signal("pressed")  # off again for the traffic checks below

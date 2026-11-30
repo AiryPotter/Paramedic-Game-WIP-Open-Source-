@@ -87,12 +87,12 @@ func setup(world_root: Node, game_viewport: Viewport, start_position: Vector3) -
 		_pads[pad_name] = pad
 	(_pads["MODE"] as HoldPad).tapped.connect(pawn.cycle_mode)
 	(_pads["FAST"] as HoldPad).tapped.connect(func() -> void: pawn.fast = not pawn.fast)
-	Session.join("instructor", "spectator", "Instructor")
+	Services.join_session("instructor", "spectator", "Instructor")
 	_layout()
 
 
 func _exit_tree() -> void:
-	Session.leave("instructor")
+	Services.leave_session("instructor")
 	if is_instance_valid(pawn):
 		pawn.queue_free()
 

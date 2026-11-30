@@ -28,7 +28,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			screen_cracked = true
 			$CrackedScreen.set_deferred("visible", true)
 			GameState.call_deferred("record_event", "kole_screen_cracked", {"speed_change": snappedf(speed_change, 0.1)})
-			AudioManager.call_deferred("play", "crack", "[KOLE screen cracks]")
+			Services.play_sound.call_deferred("crack", "[KOLE screen cracks]")
 	_previous_velocity = state.linear_velocity
 
 

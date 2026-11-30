@@ -74,7 +74,9 @@ func _ready() -> void:
 	add_child(pause_menu)
 	_build_notice_panel()
 	_build_caption_label()
-	AudioManager.caption_requested.connect(show_caption)
+	var audio := Services.get_autoload("AudioManager")
+	if audio != null:
+		audio.connect("caption_requested", show_caption)
 	if GameState.show_tips:
 		show_tips_from_start()
 	_sync_instructor_view()
@@ -146,8 +148,9 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	_reset_touch_state()
-	if AudioManager.caption_requested.is_connected(show_caption):
-		AudioManager.caption_requested.disconnect(show_caption)
+	var audio := Services.get_autoload("AudioManager")
+	if audio != null and audio.is_connected("caption_requested", show_caption):
+		audio.disconnect("caption_requested", show_caption)
 	if GameState.settings_changed.is_connected(_on_settings_changed):
 		GameState.settings_changed.disconnect(_on_settings_changed)
 
@@ -336,7 +339,7 @@ func _make_button(
 	style.border_color = colors[1]
 	button.add_theme_stylebox_override("normal", style)
 	button.pressed.connect(on_pressed)
-	button.pressed.connect(func() -> void: AudioManager.play("click"))
+	button.pressed.connect(func() -> void: Services.play_sound("click"))
 	add_child(button)
 	return button
 
