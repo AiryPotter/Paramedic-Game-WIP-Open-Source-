@@ -90,6 +90,10 @@ An instructor watches the running scenario from their own free-fly camera, invis
 
 A SIREN control while driving the ambulance: flashing roof lights (glowing meshes, no real-time lights) and a generated siren sound. A few simple traffic cars loop the town streets and pull over for the ambulance when its siren is on, then carry on. Siren use is logged for the debrief.
 
+### Milestone 21 — Ambulance patient-compartment access (planned; planning only)
+
+Make the rear doors more visible and easier to interact with; add walk-in clearance and a collision-supported, safely stowable loading ramp; preserve aisle and bag access around the stretcher; and add a sit/stand air chair at the stretcher head. No clinical functions are included without approved scenario content and review. The current single-player model makes the ambulance driver / rear passenger workflow an explicit design decision before any ride-along behavior. See [`claude_handoff/2026-11-29-m21-ambulance-access-plan.md`](../claude_handoff/2026-11-29-m21-ambulance-access-plan.md) for phases, acceptance criteria, and open decisions. **Do not implement until the plan is approved.**
+
 ## Dependency order
 
 Core reliability precedes game structure; the obstacle course and assessment can develop in parallel after structure. People and dialogue/assessment enable backup, handover, and scoring. Do not author real clinical content until the maintainer supplies service protocols and a qualified reviewer checks them.
