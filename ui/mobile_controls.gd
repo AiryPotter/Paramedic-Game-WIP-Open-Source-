@@ -39,6 +39,7 @@ var status_label: Label
 var toss_button: Button
 var push_button: Button
 var height_button: Button
+var jump_button: Button
 var view_button: Button                  ## while driving: CHASE / CAB / OVERHEAD
 var siren_button: Button                 ## while driving the ambulance (Milestone 20)
 var tips: TutorialTips                   ## first-time tips (setting), or null
@@ -117,6 +118,7 @@ func _process(delta: float) -> void:
 	view_button.text = interactor.get_view_label()
 	siren_button.visible = interactor.can_use_siren()
 	siren_button.text = interactor.get_siren_label()
+	jump_button.visible = not stretcher_grabbed and not driving
 	front_lock_button.visible = stretcher_grabbed
 	rear_lock_button.visible = stretcher_grabbed
 	front_lock_button.text = interactor.get_front_lock_label()
@@ -205,7 +207,7 @@ func _touch_hits_control(touch_position: Vector2) -> bool:
 		var area := blocker as Control
 		if area != null and area.is_visible_in_tree() and area.get_global_rect().has_point(touch_position):
 			return true  # e.g. the instructor view: its touches are the instructor's
-	for button in [interaction_button, toss_button, front_lock_button, rear_lock_button, push_button, height_button, view_button, siren_button]:
+	for button in [interaction_button, toss_button, front_lock_button, rear_lock_button, push_button, height_button, jump_button, view_button, siren_button]:
 		if button.visible and button.get_global_rect().has_point(touch_position):
 			return true
 	return pause_button.get_global_rect().has_point(touch_position)
@@ -273,6 +275,7 @@ func _build_buttons() -> void:
 		"Assess the mannequin, then lower and line up the stretcher before tapping TRANSFER.",
 		200.0, -145.0, 18, 12, COLORS_INTERACT, true, interactor.request_interaction
 	)
+	_build_jump_button()
 	var pressed_style := interaction_button.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
 	pressed_style.bg_color = Color(0.12, 0.42, 0.52, 1.0)
 	interaction_button.add_theme_stylebox_override("pressed", pressed_style)
@@ -299,6 +302,33 @@ func _build_buttons() -> void:
 		220.0, -438.0, 16, 10, COLORS_HEIGHT, false, interactor.request_height_toggle
 	)
 	_build_view_button()
+
+
+func _build_jump_button() -> void:
+	jump_button = Button.new()
+	jump_button.name = "JumpButton"
+	jump_button.text = "JUMP"
+	jump_button.tooltip_text = "Jump over the ambulance cargo-floor step."
+	jump_button.focus_mode = Control.FOCUS_NONE
+	jump_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	jump_button.anchor_left = 1.0
+	jump_button.anchor_right = 1.0
+	jump_button.anchor_top = 1.0
+	jump_button.anchor_bottom = 1.0
+	jump_button.offset_left = -176.0
+	jump_button.offset_right = -24.0
+	jump_button.offset_top = -145.0
+	jump_button.offset_bottom = -81.0
+	jump_button.add_theme_font_size_override("font_size", 18)
+	var style := StyleBoxFlat.new()
+	style.bg_color = COLORS_PUSH[0]
+	style.border_color = COLORS_PUSH[1]
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(12)
+	jump_button.add_theme_stylebox_override("normal", style)
+	jump_button.button_down.connect(player.request_jump)
+	jump_button.pressed.connect(func() -> void: Services.play_sound("click"))
+	add_child(jump_button)
 
 
 ## A 64 px tall button centered horizontally, top_offset px above the screen's bottom.

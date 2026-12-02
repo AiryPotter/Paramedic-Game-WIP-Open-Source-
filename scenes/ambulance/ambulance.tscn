@@ -4,13 +4,13 @@
 [ext_resource type="Script" path="res://scripts/ambulance/ambulance_rear_door.gd" id="2_rear_door"]
 
 [sub_resource type="BoxMesh" id="Mesh_side"]
-size = Vector3(0.18, 2.35, 4.7)
+size = Vector3(0.18, 2.65, 4.7)
 
 [sub_resource type="BoxMesh" id="Mesh_roof"]
 size = Vector3(2.9, 0.18, 4.8)
 
 [sub_resource type="BoxMesh" id="Mesh_front_wall"]
-size = Vector3(2.75, 2.25, 0.18)
+size = Vector3(2.75, 2.65, 0.18)
 
 [sub_resource type="BoxMesh" id="Mesh_cab"]
 size = Vector3(2.9, 2.2, 2.3)
@@ -28,7 +28,7 @@ size = Vector3(0.05, 0.34, 4.3)
 size = Vector3(2.55, 0.1, 4.6)
 
 [sub_resource type="BoxMesh" id="Mesh_ramp"]
-size = Vector3(2.05, 0.1, 1.2)
+size = Vector3(2.05, 0.1, 1.8)
 
 [sub_resource type="BoxMesh" id="Mesh_rear_bumper"]
 size = Vector3(2.95, 0.28, 0.18)
@@ -37,19 +37,25 @@ size = Vector3(2.95, 0.28, 0.18)
 size = Vector3(0.16, 0.5, 0.1)
 
 [sub_resource type="BoxShape3D" id="Shape_side"]
-size = Vector3(0.18, 2.35, 4.7)
+size = Vector3(0.18, 2.65, 4.7)
 
 [sub_resource type="BoxShape3D" id="Shape_roof"]
 size = Vector3(2.9, 0.18, 4.8)
 
 [sub_resource type="BoxShape3D" id="Shape_front_wall"]
-size = Vector3(2.75, 2.25, 0.18)
+size = Vector3(2.75, 2.65, 0.18)
 
 [sub_resource type="BoxShape3D" id="Shape_cab"]
 size = Vector3(2.9, 2.2, 2.3)
 
 [sub_resource type="BoxShape3D" id="Shape_cargo_floor"]
 size = Vector3(2.55, 0.1, 4.6)
+
+[sub_resource type="BoxShape3D" id="Shape_ramp"]
+size = Vector3(2.05, 0.1, 1.8)
+
+[sub_resource type="BoxShape3D" id="Shape_cargo_bay"]
+size = Vector3(2.45, 2.2, 6.2)
 
 [sub_resource type="BoxShape3D" id="Shape_load_zone"]
 size = Vector3(3.8, 2.2, 4.0)
@@ -60,13 +66,19 @@ radial_segments = 24
 radius = 0.38
 
 [sub_resource type="BoxMesh" id="Mesh_door"]
-size = Vector3(1.42, 2.2, 0.06)
+size = Vector3(1.42, 2.5, 0.06)
 
 [sub_resource type="BoxMesh" id="Mesh_door_window"]
 size = Vector3(0.62, 0.5, 0.02)
 
 [sub_resource type="BoxShape3D" id="Shape_door_aim"]
-size = Vector3(1.42, 2.2, 0.3)
+size = Vector3(1.42, 2.7, 0.3)
+
+[sub_resource type="BoxShape3D" id="Shape_door_panel"]
+size = Vector3(1.42, 2.5, 0.08)
+
+[sub_resource type="BoxMesh" id="Mesh_door_hinge"]
+size = Vector3(0.06, 2.65, 0.06)
 
 [sub_resource type="BoxMesh" id="Mesh_shelf_board"]
 size = Vector3(0.5, 0.04, 2.4)
@@ -135,22 +147,22 @@ shape = SubResource("Shape_cargo_floor")
 
 
 [node name="LeftWallCollision" type="CollisionShape3D" parent="."]
-position = Vector3(-1.35, 1.52, -0.05)
+position = Vector3(-1.35, 1.67, -0.05)
 shape = SubResource("Shape_side")
 
 
 [node name="RightWallCollision" type="CollisionShape3D" parent="."]
-position = Vector3(1.35, 1.52, -0.05)
+position = Vector3(1.35, 1.67, -0.05)
 shape = SubResource("Shape_side")
 
 
 [node name="RoofCollision" type="CollisionShape3D" parent="."]
-position = Vector3(0, 2.72, -0.05)
+position = Vector3(0, 3.02, -0.05)
 shape = SubResource("Shape_roof")
 
 
 [node name="FrontBulkheadCollision" type="CollisionShape3D" parent="."]
-position = Vector3(0, 1.42, -2.34)
+position = Vector3(0, 1.625, -2.34)
 shape = SubResource("Shape_front_wall")
 
 
@@ -166,25 +178,25 @@ material_override = SubResource("Material_dark")
 
 
 [node name="LeftCargoWall" type="MeshInstance3D" parent="Body"]
-position = Vector3(-1.35, 1.22, -0.05)
+position = Vector3(-1.35, 1.37, -0.05)
 mesh = SubResource("Mesh_side")
 material_override = SubResource("Material_white")
 
 
 [node name="RightCargoWall" type="MeshInstance3D" parent="Body"]
-position = Vector3(1.35, 1.22, -0.05)
+position = Vector3(1.35, 1.37, -0.05)
 mesh = SubResource("Mesh_side")
 material_override = SubResource("Material_white")
 
 
 [node name="CargoRoof" type="MeshInstance3D" parent="Body"]
-position = Vector3(0, 2.42, -0.05)
+position = Vector3(0, 2.72, -0.05)
 mesh = SubResource("Mesh_roof")
 material_override = SubResource("Material_white")
 
 
 [node name="FrontBulkhead" type="MeshInstance3D" parent="Body"]
-position = Vector3(0, 1.12, -2.34)
+position = Vector3(0, 1.325, -2.34)
 mesh = SubResource("Mesh_front_wall")
 material_override = SubResource("Material_white")
 
@@ -235,10 +247,20 @@ material_override = SubResource("Material_dark")
 
 
 [node name="LoadingRamp" type="MeshInstance3D" parent="Body"]
-position = Vector3(0, -0.15, 2.98)
-rotation = Vector3(0.26, 0, 0)
+position = Vector3(0, -0.15, 3.1)
+rotation = Vector3(0.165, 0, 0)
 mesh = SubResource("Mesh_ramp")
 material_override = SubResource("Material_dark")
+
+[node name="LoadingRampCollision" type="AnimatableBody3D" parent="Body"]
+position = Vector3(0, -0.15, 3.1)
+rotation = Vector3(0.165, 0, 0)
+collision_layer = 4
+collision_mask = 0
+sync_to_physics = true
+
+[node name="RampCollision" type="CollisionShape3D" parent="Body/LoadingRampCollision"]
+shape = SubResource("Shape_ramp")
 
 
 [node name="RearLightLeft" type="MeshInstance3D" parent="Body"]
@@ -254,10 +276,23 @@ material_override = SubResource("Material_red")
 
 
 [node name="RearDoorLeft" type="Node3D" parent="Body"]
-position = Vector3(-1.44, 1.2, 2.33)
+position = Vector3(-1.44, 1.35, 2.33)
 script = ExtResource("2_rear_door")
 is_left_door = true
 door_label = "LEFT DOOR"
+
+[node name="Hinge" type="MeshInstance3D" parent="Body/RearDoorLeft"]
+mesh = SubResource("Mesh_door_hinge")
+material_override = SubResource("Material_metal")
+
+[node name="DoorCollisionBody" type="AnimatableBody3D" parent="Body/RearDoorLeft"]
+collision_layer = 4
+collision_mask = 0
+sync_to_physics = true
+
+[node name="CollisionShape" type="CollisionShape3D" parent="Body/RearDoorLeft/DoorCollisionBody"]
+position = Vector3(0.71, 0, 0)
+shape = SubResource("Shape_door_panel")
 
 [node name="Panel" type="MeshInstance3D" parent="Body/RearDoorLeft"]
 position = Vector3(0.71, 0, 0)
@@ -279,10 +314,23 @@ position = Vector3(0.71, 0, 0)
 shape = SubResource("Shape_door_aim")
 
 [node name="RearDoorRight" type="Node3D" parent="Body"]
-position = Vector3(1.44, 1.2, 2.33)
+position = Vector3(1.44, 1.35, 2.33)
 script = ExtResource("2_rear_door")
 is_left_door = false
 door_label = "RIGHT DOOR"
+
+[node name="Hinge" type="MeshInstance3D" parent="Body/RearDoorRight"]
+mesh = SubResource("Mesh_door_hinge")
+material_override = SubResource("Material_metal")
+
+[node name="DoorCollisionBody" type="AnimatableBody3D" parent="Body/RearDoorRight"]
+collision_layer = 4
+collision_mask = 0
+sync_to_physics = true
+
+[node name="CollisionShape" type="CollisionShape3D" parent="Body/RearDoorRight/DoorCollisionBody"]
+position = Vector3(-0.71, 0, 0)
+shape = SubResource("Shape_door_panel")
 
 [node name="Panel" type="MeshInstance3D" parent="Body/RearDoorRight"]
 position = Vector3(-0.71, 0, 0)
@@ -362,6 +410,15 @@ position = Vector3(1.01, 1.17, -0.5)
 
 [node name="ShelfSlotHigh1" type="Marker3D" parent="."]
 position = Vector3(1.01, 1.77, -1.1)
+
+[node name="CargoBayArea" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 1
+monitorable = false
+
+[node name="CollisionShape" type="CollisionShape3D" parent="CargoBayArea"]
+position = Vector3(0, 1.4, 0.9)
+shape = SubResource("Shape_cargo_bay")
 
 [node name="ShelfAim" type="Area3D" parent="."]
 collision_layer = 2

@@ -90,9 +90,13 @@ An instructor watches the running scenario from their own free-fly camera, invis
 
 A SIREN control while driving the ambulance: flashing roof lights (glowing meshes, no real-time lights) and a generated siren sound. A few simple traffic cars loop the town streets and pull over for the ambulance when its siren is on, then carry on. Siren use is logged for the debrief.
 
-### Milestone 21 — Ambulance patient-compartment access (planned; planning only)
+### Milestone 21 — Ambulance patient-compartment access (approved; in progress)
 
-Make the rear doors more visible and easier to interact with; add walk-in clearance and a collision-supported, safely stowable loading ramp; preserve aisle and bag access around the stretcher; and add a sit/stand air chair at the stretcher head. No clinical functions are included without approved scenario content and review. The current single-player model makes the ambulance driver / rear passenger workflow an explicit design decision before any ride-along behavior. See [`claude_handoff/2026-11-29-m21-ambulance-access-plan.md`](../claude_handoff/2026-11-29-m21-ambulance-access-plan.md) for phases, acceptance criteria, and open decisions. **Do not implement until the plan is approved.**
+Implement the parked, solo rear-entry workflow first: more legible/openable rear doors, a collision-supported shallow bridge, and a touch-safe jump to clear the raised cargo floor. The cargo compartment is 0.3 m taller for headroom. Door/drive interlocks keep the entrance safe. No clinical functions are included without approved scenario content and review. QA checks are in the project, but the full suite, actual gameplay, and iPad validation are still pending. Manual ramp controls, inside-bay shelf access, and the air chair remain future M21 work. See [`claude_handoff/2026-11-29-m21-ambulance-access-plan.md`](../claude_handoff/2026-11-29-m21-ambulance-access-plan.md) for phases and acceptance criteria.
+
+### Milestone 22 — Ride-along transport (planning required)
+
+Plan an optional AI driver so the single player can ride in the rear patient compartment during transport. Keep this as a separate design and implementation decision after M21: define how the player enters/exits the seat, starts/stops the driver, handles route and traffic behavior, and safely takes control if needed. Do not implement until the M22 plan is reviewed and approved. No clinical functions are implied.
 
 ## Dependency order
 

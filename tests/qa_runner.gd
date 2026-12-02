@@ -163,6 +163,7 @@ func _run_suite() -> void:
 	await _test_bumps_with_caster_locks()
 	await _test_push_button()
 	await _test_ambulance_loading()
+	await _test_ambulance_rear_entry()
 	await _test_ambulance_driving()
 	await _test_cargo_security()
 	await _test_shelf_stow_and_take()
@@ -814,6 +815,133 @@ func _test_ambulance_loading() -> void:
 		status_label != null and status_label.text.contains("DRIVE AMBULANCE"),
 		""
 	)
+
+
+## Rear entry: closed doors block the player; opening them exposes a walkable ramp and bay.
+func _test_ambulance_rear_entry() -> void:
+	var ambulance := _ambulance as AmbulanceController
+	var saved_player_transform := _player.global_transform
+	var saved_camera_transform := _camera.global_transform
+	var saved_grabbed_stretcher: Variant = _interactor.get("grabbed_stretcher")
+	var saved_held_object: Variant = _interactor.get("held_object")
+	var doors: Array = ambulance.call("get_rear_doors")
+	# The load test leaves a synthetic stretcher reference; the walking test is unencumbered.
+	_interactor.set("grabbed_stretcher", null)
+	_interactor.set("held_object", null)
+
+	# Start just behind the ramp, facing into the ambulance.
+	_player.set("movement_input", Vector2.ZERO)
+	_player.velocity = Vector3.ZERO
+	_player.global_position = ambulance.to_global(Vector3(0.0, 0.0, 4.7))
+	_player.global_position.y = 0.0
+	_player.rotation.y = ambulance.global_rotation.y
+	_camera.rotation = Vector3.ZERO
+	await _wait_physics_frames(3)
+	var doors_initially_open: bool = true
+	for door in doors:
+		doors_initially_open = doors_initially_open and bool(door.call("is_latched_open"))
+	var jump_start_y: float = _player.global_position.y
+	_player.call("request_jump")
+	_player.call("set_movement_input", Vector2(0.0, -1.0))
+	await _wait_physics_frames(12)
+	var jump_height: float = _player.global_position.y - jump_start_y
+	_record(
+		"Jump clears the raised cargo-floor step",
+		jump_height >= 0.35,
+		"Jump reached %.2f m; expected at least the 0.35 m floor rise." % jump_height
+	)
+	await _wait_physics_frames(63)
+	_player.call("set_movement_input", Vector2.ZERO)
+	await _wait_physics_frames(3)
+	var direct_entry_z: float = ambulance.to_local(_player.global_position).z
+	var direct_entry: bool = ambulance.is_player_in_cargo_bay() and direct_entry_z < 1.9
+	_record(
+		"Jump into the parked ambulance without moving it or cycling its doors",
+		doors_initially_open and direct_entry,
+		"Doors initially open=%s; bay sensor=%s; local z=%.2f." % [doors_initially_open, ambulance.is_player_in_cargo_bay(), direct_entry_z]
+	)
+	_player.call("set_movement_input", Vector2(0.0, 1.0))
+	await _wait_physics_frames(75)
+	_player.call("set_movement_input", Vector2.ZERO)
+	await _wait_physics_frames(3)
+	_player.velocity = Vector3.ZERO
+	_player.global_position = ambulance.to_global(Vector3(0.0, 0.0, 4.7))
+	_player.global_position.y = 0.0
+	for door in doors:
+		door.call("close_and_latch", true)
+	await _wait_physics_frames(3)
+	_player.call("set_movement_input", Vector2(0.0, -1.0))
+	await _wait_physics_frames(75)
+	_player.call("set_movement_input", Vector2.ZERO)
+	await _wait_physics_frames(2)
+	var closed_door_local_z: float = ambulance.to_local(_player.global_position).z
+	_record(
+		"Closed rear doors physically block walk-in",
+		closed_door_local_z > 2.5,
+		"Player stopped at local z %.2f; the door panel must block the opening." % closed_door_local_z
+	)
+
+	for door in doors:
+		door.call("latch_open", true)
+	_player.global_position = ambulance.to_global(Vector3(0.0, 0.0, 4.7))
+	_player.global_position.y = 0.0
+	_player.velocity = Vector3.ZERO
+	await _wait_physics_frames(3)
+	_player.call("set_movement_input", Vector2(0.0, -1.0))
+	await _wait_physics_frames(75)
+	_player.call("set_movement_input", Vector2.ZERO)
+	await _wait_physics_frames(3)
+	var inside_local_z: float = ambulance.to_local(_player.global_position).z
+	var entered_from_rear := ambulance.is_player_in_cargo_bay() and inside_local_z < 1.9
+	_record(
+		"Open rear doors and collision-supported ramp allow walk-in",
+		entered_from_rear,
+		"Cargo-bay sensor=%s; ambulance-local z=%.2f." % [ambulance.is_player_in_cargo_bay(), inside_local_z]
+	)
+	_record(
+		"Player cannot start driving from inside the cargo bay",
+		not ambulance.can_start_driving(),
+		"The player must leave through the rear and enter at the driver's side."
+	)
+
+	# Face the rear doors and make sure the interaction offers a warning, not CLOSE.
+	_player.rotation.y = ambulance.global_rotation.y + PI
+	_camera.rotation = Vector3.ZERO
+	await _wait_physics_frames(3)
+	var rear_door_hint: String = str(_interactor.call("get_action_label"))
+	_interactor.call("_try_pick_up_object")
+	await _wait_physics_frames(2)
+	var doors_still_open: bool = true
+	for door in doors:
+		doors_still_open = doors_still_open and bool(door.call("is_latched_open"))
+	_record(
+		"Rear doors cannot close on a player inside",
+		rear_door_hint == "EXIT AMBULANCE FIRST" and doors_still_open,
+		"Hint='%s'; doors remain latched open=%s." % [rear_door_hint, doors_still_open]
+	)
+
+	_player.rotation.y = ambulance.global_rotation.y
+	_player.call("set_movement_input", Vector2(0.0, 1.0))
+	await _wait_physics_frames(75)
+	_player.call("set_movement_input", Vector2.ZERO)
+	await _wait_physics_frames(3)
+	var outside_local_z: float = ambulance.to_local(_player.global_position).z
+	_record(
+		"Rear ramp supports walking back out",
+		not ambulance.is_player_in_cargo_bay() and outside_local_z > 2.2,
+		"Cargo-bay sensor=%s; ambulance-local z=%.2f." % [ambulance.is_player_in_cargo_bay(), outside_local_z]
+	)
+
+	# Restore the pre-test state so the rest of the QA suite remains independent.
+	_player.call("set_movement_input", Vector2.ZERO)
+	_player.velocity = Vector3.ZERO
+	_player.global_transform = saved_player_transform
+	_camera.global_transform = saved_camera_transform
+	_interactor.set("grabbed_stretcher", saved_grabbed_stretcher)
+	_interactor.set("held_object", saved_held_object)
+	for door in doors:
+		door.call("latch_open", true)
+	await _wait_physics_frames(3)
 
 
 ## Bug BUG-2026-11-28-001 (ACCELERATE gave no motion on iPad): the full path from a finger

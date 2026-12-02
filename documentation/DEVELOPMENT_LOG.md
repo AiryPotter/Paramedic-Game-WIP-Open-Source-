@@ -203,3 +203,12 @@
 - Verified on a computer in Godot 4.7.2: 116/116 QA checks pass; the ambulance still laps the town and reaches the hospital with traffic running.
 - Known: an autopilot driving down the center line meets oncoming traffic that waits for it; students need to keep right or reverse.
 - Runtime validation is pending on iPad: the siren sound and lights, traffic behavior and frame rate with traffic.
+
+## Milestone 21 — Parked ambulance rear entry (in progress, 2026-12-01)
+
+- Code audit found the loading ramp was visual-only, so the player had no collision-supported path up to the cargo floor; the rear-door panels also had no physical collision to match their open/closed state.
+- Added a shallow collision-supported bridge ramp and player-only collision on both door panels. These surfaces use the player's layer-3 mask and remain outside the stretcher's collision path. Added a cargo-bay occupancy sensor so driving cannot start and rear doors cannot close while the player is inside.
+- Raised the patient-compartment roof and walls by 0.3 m and added a touch-safe JUMP button (~0.7 m hop) so the player can clear the cargo-floor lip. The shallow ramp remains as a walkable path.
+- The developer reported entry only worked after moving the ambulance and cycling the doors. Added a deferred initial physics-transform sync for the ramp and door colliders, plus a QA case that attempts entry immediately with the parked ambulance and default-open doors.
+- The QA runner now adds seven rear-entry checks (jump height, direct unprepared entry, closed-door block, ramp entry, sensor occupancy, door-close and drive interlocks, and walk-out). No new QA pass is claimed.
+- The manually stored/deployed ramp, in-bay shelf access, and air chair remain future M21 work. M22 must separately plan an optional AI driver before rear-seat travel is implemented.

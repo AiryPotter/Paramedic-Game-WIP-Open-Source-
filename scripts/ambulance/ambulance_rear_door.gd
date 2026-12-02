@@ -4,22 +4,22 @@ class_name AmbulanceRearDoor
 ## One of the ambulance's two rear doors. This node is the hinge; the door panel and an
 ## aim area are its children. Each door is always in one of three states:
 ##   CLOSED_LATCHED - shut for transport (the only safe state for driving with cargo).
-##   OPEN_LATCHED   - swung right round and latched flat against the side, for loading.
+##   OPEN_LATCHED   - swung along the side, about 10° proud so the panel stays visible from behind.
 ##   SWINGING       - open but unlatched: it swings, damped, and the ambulance's motion
 ##                    pushes it about.
 ## Aim at the door and tap INTERACT to move to the next state:
 ##   CLOSED_LATCHED → (OPEN DOOR) → SWINGING → (LATCH DOOR OPEN) → OPEN_LATCHED
 ##   → (CLOSE DOOR) → CLOSED_LATCHED
 ## The ambulance checks is_secured_for_transport(); see AmbulanceController.
-## Doors have no collision (they never block the stretcher); their aim area is on
-## layer 2, like the mannequin's, so the interaction ray can find them.
+## Door panels have collision on layer 3, which the player can collide with but the
+## stretcher cannot. Their aim area is on layer 2, like the mannequin's, for interaction.
 
 enum DoorState { CLOSED_LATCHED, OPEN_LATCHED, SWINGING }
 
 @export var is_left_door: bool = true
 @export var door_label: String = "LEFT DOOR"
 
-const OPEN_LATCHED_ANGLE: float = deg_to_rad(265.0)   ## flat against the side
+const OPEN_LATCHED_ANGLE: float = deg_to_rad(260.0)   ## about 10° proud of the side, visible from behind
 const SWING_REST_ANGLE: float = deg_to_rad(120.0)     ## where a free door settles
 const SWING_MIN_ANGLE: float = deg_to_rad(8.0)
 const SWING_STIFFNESS: float = 3.0                     ## pull toward the rest angle

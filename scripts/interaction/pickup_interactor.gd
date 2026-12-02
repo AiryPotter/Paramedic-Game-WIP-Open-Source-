@@ -132,6 +132,8 @@ func get_action_label() -> String:
 		return patient.get_transfer_hint(_stretcher)
 	var door := _get_aimed_door()
 	if door != null:
+		if _player_is_inside_ambulance() and door.get_action_label().begins_with("CLOSE "):
+			return "EXIT AMBULANCE FIRST"
 		return door.get_action_label()
 	var shelf_item := _get_aimed_shelf_item()
 	if shelf_item != null:
@@ -346,10 +348,20 @@ func _refresh_aim_target() -> void:
 func _get_aimed_door() -> AmbulanceRearDoor:
 	if is_instance_valid(held_object) or is_instance_valid(grabbed_stretcher):
 		return null
-	var area := _aimed_collider as Area3D
-	if area == null or _aimed_distance > bag_interaction_distance:
+	if _aimed_distance > bag_interaction_distance or not _aimed_collider is Node:
 		return null
-	return area.get_parent() as AmbulanceRearDoor
+	# The aim Area3D and the player-only door collider are both children of the hinge.
+	# Resolve either hit so the solid closed panel remains interactable.
+	var target := _aimed_collider as Node
+	while target != null:
+		if target is AmbulanceRearDoor:
+			return target as AmbulanceRearDoor
+		target = target.get_parent()
+	return null
+
+
+func _player_is_inside_ambulance() -> bool:
+	return is_instance_valid(_ambulance) and _ambulance.is_player_in_cargo_bay()
 
 
 ## True while aiming at the ambulance shelves, within reach, with a slot free.
@@ -422,6 +434,8 @@ func _try_pick_up_object() -> void:
 
 	var door := _get_aimed_door()
 	if door != null:
+		if _player_is_inside_ambulance() and door.get_action_label().begins_with("CLOSE "):
+			return  # never close a rear door on the player inside the cargo bay
 		door.operate()
 		return
 	if _get_aimed_shelf_item() != null:

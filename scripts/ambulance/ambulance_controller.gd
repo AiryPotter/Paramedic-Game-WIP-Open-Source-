@@ -42,7 +42,9 @@ signal cargo_incident(message: String)           ## the touch UI shows it with a
 
 @onready var _cargo_pose: Marker3D = $CargoPose
 @onready var _load_zone: Area3D = $LoadZone
-@onready var _loading_ramp: Node3D = $Body/LoadingRamp
+@onready var _loading_ramp: MeshInstance3D = $Body/LoadingRamp
+@onready var _loading_ramp_collision: CollisionShape3D = $Body/LoadingRampCollision/RampCollision
+@onready var _cargo_bay_area: Area3D = $CargoBayArea
 @onready var _doors: Array[AmbulanceRearDoor] = [$Body/RearDoorLeft as AmbulanceRearDoor, $Body/RearDoorRight as AmbulanceRearDoor]
 @onready var _shelf_slots: Array[Marker3D] = [$ShelfSlotLow1 as Marker3D, $ShelfSlotLow2 as Marker3D, $ShelfSlotHigh1 as Marker3D]
 @onready var _shelf_aim: Area3D = $ShelfAim
@@ -71,6 +73,7 @@ func _ready() -> void:
 		MeshMerger.merge_children($Body as Node3D, ["LoadingRamp", "CargoRoof"])
 		MeshMerger.merge_children($Body/Shelves as Node3D)
 		_build_light_bar()
+		call_deferred("_sync_access_collision_transforms")
 		call_deferred("_stow_starting_equipment")
 
 
@@ -164,15 +167,17 @@ func _is_facing_rear_entrance(stretcher: StretcherController) -> bool:
 # ======================================================================================
 
 func can_start_driving() -> bool:
-	return super.can_start_driving() and not _is_loading
+	return super.can_start_driving() and not _is_loading and not is_player_in_cargo_bay()
 
 
 func _on_driving_started() -> void:
 	_loading_ramp.visible = false  # stowed for the road
+	_loading_ramp_collision.set_deferred("disabled", true)
 
 
 func _on_driving_stopped() -> void:
 	_loading_ramp.visible = true
+	_loading_ramp_collision.set_deferred("disabled", false)
 	if siren_on:
 		toggle_siren()
 
@@ -201,6 +206,40 @@ func get_drive_hint() -> String:
 
 func get_rear_doors() -> Array[AmbulanceRearDoor]:
 	return _doors
+
+
+## Physics bodies under the parked VehicleBody must be synced before the player reaches
+## them; otherwise their collision may only appear after the ambulance/door first moves.
+func _sync_access_collision_transforms() -> void:
+	force_update_transform()
+	var body := get_node_or_null("Body") as Node3D
+	if body != null:
+		body.force_update_transform()
+	var ramp_body := get_node_or_null("Body/LoadingRampCollision") as AnimatableBody3D
+	if ramp_body != null:
+		ramp_body.force_update_transform()
+		var ramp_shape := ramp_body.get_node_or_null("RampCollision") as CollisionShape3D
+		if ramp_shape != null:
+			ramp_shape.force_update_transform()
+	for door in _doors:
+		door.force_update_transform()
+		var door_body := door.get_node_or_null("DoorCollisionBody") as AnimatableBody3D
+		if door_body != null:
+			door_body.force_update_transform()
+			var door_shape := door_body.get_node_or_null("CollisionShape") as CollisionShape3D
+			if door_shape != null:
+				door_shape.force_update_transform()
+
+
+## The rear bay/ramp sensor tracks the player through the entrance, preventing the door
+## from closing or the driver's-seat interaction from starting until they are clear.
+func is_player_in_cargo_bay() -> bool:
+	if not is_instance_valid(_cargo_bay_area) or not _cargo_bay_area.monitoring:
+		return false
+	for body in _cargo_bay_area.get_overlapping_bodies():
+		if body.is_in_group("student_player"):
+			return true
+	return false
 
 
 func are_rear_doors_secured() -> bool:

@@ -18,10 +18,12 @@ class_name PlayerController
 @export var move_speed: float = 4.0            ## m/s walking
 @export var ground_acceleration: float = 18.0
 @export var gravity: float = 18.0
+@export var jump_velocity: float = 5.0  ## m/s; about 0.7 m of lift, enough for the ambulance floor
 @export_range(-1.5, -0.2, 0.05) var minimum_look_pitch: float = -1.2
 @export_range(0.2, 1.5, 0.05) var maximum_look_pitch: float = 1.2
 
 const MOVEMENT_DEADZONE: float = 0.12          ## stick movement below this is ignored
+const PLAYER_ONLY_COLLISION_LAYER: int = 1 << 2  ## layer 3: doors and ramp, not stretcher cargo
 const STRETCHER_CAMERA_RADIUS: float = 4.5     ## m from the orbit target
 const STRETCHER_CAMERA_TARGET_HEIGHT: float = 1.0
 const STRETCHER_CAMERA_FOV: float = 78.0
@@ -43,6 +45,7 @@ const HEAD_HEIGHT: float = 1.55
 
 var movement_input: Vector2 = Vector2.ZERO       ## left joystick, after the dead zone
 var look_movement_input: Vector2 = Vector2.ZERO  ## right pad when it acts as a stick (unused for now)
+var _jump_requested: bool = false
 var grabbed_stretcher: StretcherController       ## set while operating the stretcher
 var driving_vehicle: DrivableVehicle             ## set while driving a vehicle
 
@@ -64,6 +67,7 @@ var _third_person_pitch: float = -0.3
 
 func _ready() -> void:
 	add_to_group("student_player")  # found by the instructor's spectator (Milestone 19)
+	collision_mask |= PLAYER_ONLY_COLLISION_LAYER
 	_walk_camera_position = player_camera.position
 	_walk_camera_rotation = player_camera.rotation
 	_walk_camera_fov = player_camera.fov
@@ -76,6 +80,13 @@ func _ready() -> void:
 
 func set_movement_input(input_vector: Vector2) -> void:
 	movement_input = _apply_movement_deadzone(input_vector)
+
+
+## A touch-safe one-shot jump request; the physics tick accepts it only while grounded.
+func request_jump() -> void:
+	if is_instance_valid(driving_vehicle) or is_instance_valid(grabbed_stretcher):
+		return
+	_jump_requested = true
 
 
 func set_look_movement_input(input_vector: Vector2) -> void:
@@ -325,11 +336,13 @@ func _physics_process(delta: float) -> void:
 			collision_mask = _walking_collision_mask
 	if is_instance_valid(driving_vehicle):
 		# Ride in the cab and pass the joystick on. No move_and_slide: collisions are off.
+		_jump_requested = false
 		global_position = driving_vehicle.get_driver_seat_position()
 		velocity = Vector3.ZERO
 		driving_vehicle.set_drive_input(_combined_movement_input())
 		return
 	if is_instance_valid(grabbed_stretcher):
+		_jump_requested = false
 		_follow_stretcher(delta)
 		return
 
@@ -341,7 +354,11 @@ func _physics_process(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, target_velocity.x, ground_acceleration * delta)
 	velocity.z = move_toward(velocity.z, target_velocity.z, ground_acceleration * delta)
 
-	if not is_on_floor():
+	var jump_now := _jump_requested and is_on_floor()
+	_jump_requested = false
+	if jump_now:
+		velocity.y = jump_velocity
+	elif not is_on_floor():
 		velocity.y -= gravity * delta
 	else:
 		velocity.y = 0.0

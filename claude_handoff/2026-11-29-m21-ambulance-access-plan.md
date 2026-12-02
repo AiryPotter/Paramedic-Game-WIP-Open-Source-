@@ -1,13 +1,14 @@
 # Plan — Milestone 21: Ambulance Patient-Compartment Access
 
-**Status: planning only. Do not implement until the owner approves this plan and the open decisions below.**
+**Status: approved and in progress (parked patient-compartment workflow first).** The current code includes the first rear-entry collision pass; full QA, gameplay, and iPad validation are still pending. Do not start ride-along / AI-driver work until M22 has its own approved plan.
 
 ## Repository checkpoint
 
-- Claude's `main` has reached **Milestone 20**. The latest fetched commit before this planning change was `06ce806` (`Merge main (ChatGPT handoff notes) into m20-siren-traffic`).
+- The Milestone 20 baseline was `06ce806` (`Merge main (ChatGPT handoff notes) into m20-siren-traffic`); the M21 planning document and roadmap entry were pushed in commit `77594d7`.
 - Milestones 18–20 are implemented; computer QA is reported as 117/117 in Claude's handoff. iPad validation remains outstanding.
-- The current ambulance already has latched/swinging rear doors, three bag shelves, a raised cargo floor, a sloped visual-only rear ramp, and a 2.9 m wide body. It does **not** currently support a player walking through the cargo bay or sitting in the rear.
-- The player can drive from the front cab; the existing project is single-player and has no partner or autonomous ambulance driver. Keep this constraint visible when planning an occupied rear seat.
+- The ambulance has latched/swinging rear doors, three bag shelves, a raised cargo floor, and a 2.9 m wide body. Before the current M21 patch, its sloped ramp was visual-only and the player had no collision-supported walk-in path; rear-seat occupancy is not implemented.
+- M21 is intentionally limited to a **solo, parked** rear workflow. The player retains the existing driver role; an occupied rear seat must not move with the vehicle in M21.
+- **2026-12-01 code-audit update:** the existing ramp was visual-only and the door panels did not block the player. A shallow collision-supported bridge, player-only door-panel collision, cargo-bay occupancy sensor, and seven QA checks have been added, including entry from the parked/default-open state without moving the ambulance or cycling the doors. The developer reported that entry initially required moving the ambulance and cycling the doors, so collision transforms are now force-synced at startup. This follow-up fix still needs a fresh gameplay/QA check. Ramp STORE/DEPLOY interaction, shelf access from inside, and the air chair remain future M21 work.
 
 ## Goal
 
@@ -60,8 +61,9 @@ Let the player clearly understand and operate the rear doors, walk into and out 
 - The player can sit in and stand from the air chair without clipping or blocking the stretcher/exit; existing vehicle and mission controls remain functional.
 - The patient remains a neutral training mannequin unless approved clinical scenario content is supplied.
 
-## Decisions to confirm before implementation
+## Decisions confirmed
 
-1. **Air-chair travel:** The current single player is also the ambulance driver; there is no partner medic or AI driver. This plan supports entering and sitting in the chair while parked. If the player must ride in the rear while the ambulance moves, choose who drives before implementation (for example, add an approved driver/partner system or keep the rear seat stationary-only). Do not silently let one avatar occupy both seats.
-2. **“Level” ramp:** choose the ground-to-floor transition (long shallow bridge vs. horizontal platform with a low transition) after a collision blockout. A horizontal plane alone would float above the ground.
-3. **Door angle:** validate the approximate 10-degree visual offset from a rear camera; treat it as a target, not a final fixed value, if it collides with shelves, traffic, or the stretcher.
+1. **M21 is parked only:** the player can enter and exit the rear patient compartment while the ambulance is stationary; the player remains the driver for existing transport gameplay.
+2. **Access:** use the shallow bridge and a touch-safe jump to clear the raised floor. The cargo roof/walls are raised 0.3 m for headroom. Explicit STORE/DEPLOY interaction is still pending.
+3. **Doors:** aim for about 10° proud of the side while latched open, preserving the loading envelope.
+4. **M22:** plan an optional AI driver for rear-seat travel separately; do not implement it as part of M21 or silently let one avatar occupy two seats.

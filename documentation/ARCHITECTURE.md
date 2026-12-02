@@ -258,7 +258,7 @@ The ambulance is generic and unbranded, built from boxes in `scenes/ambulance/am
 - The stretcher animates to `CargoPose`, then **leaves the physics world** (`process_mode = DISABLED`) together with the mannequin and any bags stuck to its pad. It is then plain scenery inside the ambulance and moves exactly with it. (A frozen physics body keeps writing its own world position back every step, so it stayed behind when the ambulance drove off: BUG-2026-11-28-001.)
 
 **Rear doors, shelves and cargo security** (Milestone 16):
-- Two `AmbulanceRearDoor` hinges (`scripts/ambulance/ambulance_rear_door.gd`). Each door is **closed and latched**, **latched open** flat against the side, or **swinging** (damped, and pushed by the ambulance's braking and turning). Aim at a door and tap INTERACT: OPEN → LATCH OPEN → CLOSE. Doors start latched open; LOAD needs both latched open.
+- Two `AmbulanceRearDoor` hinges (`scripts/ambulance/ambulance_rear_door.gd`). Each door is **closed and latched**, **latched open** about 10° proud of the side so it is visible from behind, or **swinging** (damped, and pushed by the ambulance's braking and turning). Aim at a door and tap INTERACT: OPEN → LATCH OPEN → CLOSE. Doors start latched open; LOAD needs both latched open. Their collision panels use layer 3, which blocks the walking player but not the stretcher.
 - **Cargo security (maintainer decision):** if the ambulance moves faster than 0.3 m/s with the stretcher loaded and either door not closed and latched, the stretcher slides out of the back at once and the mannequin ends up on the road (non-graphic). The ambulance is held still (`_integrate_forces`), the game pauses, and the touch UI shows **RETRY FROM THE AMBULANCE**, which puts everything back and stands the player at the rear doors. Logged as `cargo_fell_out` and `cargo_retry`.
 - **Shelves** on the right wall with three slots. Items with `starts_stowed` (the two bags and KOLE in `main.tscn`) begin there. Aim at the shelves from up to 4.5 m: **TAKE <item>** empty-handed, **STOW <item>** while holding one. Stowed items are children of the ambulance and out of physics, so they ride along exactly.
 - The body is 0.2 m wider (cargo walls at ±1.35 m), each rear wheel carries a second (outer) tire, and the front has a fictional **MORD** badge.
@@ -273,7 +273,7 @@ The ambulance is generic and unbranded, built from boxes in `scenes/ambulance/am
 - Get out: **STOP TO EXIT** becomes **EXIT <NAME>** below 0.8 m/s. The player appears beside the driver's door, and the parking brake holds the vehicle.
 - **Forward is -Z for every vehicle** (the cab is at -Z), but Godot's vehicle engine force pushes along +Z, so forward driving uses a negative `engine_force`.
 - Engine, brake and parking-brake strength scale with each vehicle's weight, so all three feel alike; the car is quickest.
-- The ambulance's visible body and collision shapes sit 0.3 m up so only the wheels touch the ground; its ramp tilts down to the ground and is hidden while driving. The car and truck were already high enough.
+- The ambulance's cargo roof and walls are 0.3 m taller to give a jumping player headroom. The player has a touch-safe JUMP button (about 0.7 m of lift) to clear the raised cargo-floor lip; the shallow ramp remains as a walkable path. Ramp collision is on layer 3, so it supports the player without snagging stretcher cargo. A rear-bay/ramp sensor prevents starting to drive or closing a rear door while the player is inside or standing on the bridge.
 
 ## 8c. The hospital handover (Milestone 16)
 
@@ -368,10 +368,11 @@ The shapes are still simple boxes, cylinders and capsules. What makes them read 
 
 | Layer | Used by |
 |---|---|
-| 1 | Everything physical: floor, vehicles, ambulance, bystanders, player, items, stretcher, mannequin body |
-| 2 | The mannequin's `InteractionArea`, so the aim ray can find it |
+| 1 | General physical world and objects: floor, vehicles, ambulance, bystanders, player, items, stretcher, mannequin body |
+| 2 | Interaction areas: mannequin and rear-door aim targets |
+| 3 | Player-only physical surfaces: rear-door panels and the loading ramp. The player includes this layer in its collision mask; stretcher cargo does not. |
 
-The aim ray checks layers 1 and 2 and includes areas. The pad sensor has no layer of its own, and watches layer 1.
+The aim ray checks layers 1–3 and includes areas. The pad sensor has no layer of its own, and watches layer 1. The rear-bay/ramp sensor watches layer 1 to detect the player.
 
 ---
 
@@ -398,6 +399,7 @@ The aim ray checks layers 1 and 2 and includes areas. The pad sensor has no laye
 | What | Value | Where |
 |---|---|---|
 | Walking speed | 4.0 m/s | `PlayerController.move_speed` |
+| Jump height | about 0.7 m | `PlayerController.jump_velocity`, `gravity` |
 | Stretcher top speed | 2.2 m/s | `StretcherController.maximum_speed` |
 | Stretcher steer angle | 0.6 rad | `maximum_steer_angle` |
 | Stretcher turn speed cap | 1.2 rad/s | `maximum_turn_speed` |
@@ -420,7 +422,7 @@ The aim ray checks layers 1 and 2 and includes areas. The pad sensor has no laye
 
 ## 13. Testing
 
-**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. It loads the main scene, runs 117 checks (the first one confirms the four autoloads are registered) (including the whole mission: assess, transfer, raise, load, then drive: joystick to wheels, steering, braking, reverse, cargo riding along, the VIEW cameras, getting out, arriving at the hospital; then driving the car and truck, the town map, and the Milestone 16b street details; then Milestone 16: equipment on the shelves, STOW and TAKE, the rear doors and the cargo falling out, RETRY, the dual tires and badge, the avatar and third person, the hospital handover with the MIST panel; then Milestone 17: the scoring rules, speeding, collision and impact logging, and the debrief screen; then Milestone 18: text size, generated sounds, captions, tips and merged meshes; then Milestone 19: the instructor view; then Milestone 20: siren, lights and traffic), shows the results, and saves them to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
+**On the iPad (Xogot):** open `tests/qa_runner.tscn` and run it. The previous Milestone 20 baseline was 117 checks (the first confirms the four autoloads are registered). The current runner adds seven rear-entry checks: jump height, direct entry without moving the parked ambulance or cycling the doors, closed-door blocking, ramp entry, cargo-bay sensing, door-close and drive interlocks, and walk-out. Run the complete suite to verify these and regressions; the new checks have not yet been executed. Results are shown and saved to `user://qa_runner_latest.txt`. Real multitouch, app switching, the menus and the feel of the controls still need hands-on testing.
 
 **On a computer, without a window** (used for the November 2026 merges):
 
